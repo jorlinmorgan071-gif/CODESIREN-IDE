@@ -25,7 +25,16 @@ jobs:
       # missing non-TS assets (SQL/TOML), broken agent loader paths, etc.
       # The build runs copy-assets.mjs which copies migrations + skills to dist/.
       - run: npm run build
-      - run: npm run test -- --exclude tests/unit/run-tests.test.ts --exclude tests/unit/ghost-remediation.test.ts --exclude tests/unit/playwright-client.test.ts --exclude tests/unit/workflow-runner.test.ts --exclude tests/unit/upr-phase1-step2b-abortsignal-cap.test.ts
+      # playwright-client.test.ts: un-excluded — an env-guard (top-of-file
+      # probe-launch) skips the 5 browser-dependent tests when Chromium can't
+      # launch (revision drift / absent), and `npx playwright install chromium`
+      # above provisions the matching revision, so all 11 run for real here.
+      # run-tests.test.ts: un-excluded — the 4 spawn-based integration tests
+      # are gated behind RUN_INTEGRATION (unset here) so only the 5 pure
+      # buildTestCommand / parseVitestJson tests run (fast). Set
+      # RUN_INTEGRATION=1 to exercise the real spawn-based integration tests
+      # (heavy: ~4×240s).
+      - run: npm run test -- --exclude tests/unit/ghost-remediation.test.ts --exclude tests/unit/workflow-runner.test.ts --exclude tests/unit/upr-phase1-step2b-abortsignal-cap.test.ts
       - run: bash ../scripts/grep-audit.sh
       - name: Boot smoke test (health + Express 5 route integrity)
         # Boots the real server and confirms:
