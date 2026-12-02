@@ -14,6 +14,7 @@ import { ModelsView } from '@/components/dashboard/views/ModelsView';
 import { ToolsView } from '@/components/dashboard/views/ToolsView';
 import { TracingView } from '@/components/dashboard/views/TracingView';
 import { PerformanceView } from '@/components/dashboard/views/PerformanceView';
+import ParticleButton from '@/components/kokonutui/particle-button';
 
 export default function Dashboard() {
   const [view, setView] = useState<DashboardView>('system');
@@ -53,9 +54,22 @@ export default function Dashboard() {
               READ-ONLY
             </span>
           </div>
-          <span className="text-[10px]" style={{ color: 'var(--muted-silver)' }}>
-            Phase 4 · Observability + Control Center
-          </span>
+          <div className="flex items-center gap-3">
+            {/* Kokonut UI (@kokonutui) — async refresh action with pending → success/error UX */}
+            <ParticleButton
+              variant="outline"
+              size="sm"
+              pendingLabel="Refreshing…"
+              successLabel="Done"
+              errorLabel="Failed"
+              onClick={() => new Promise<void>((resolve) => setTimeout(resolve, 600))}
+            >
+              Refresh
+            </ParticleButton>
+            <span className="text-[10px]" style={{ color: 'var(--muted-silver)' }}>
+              Phase 4 · Observability + Control Center
+            </span>
+          </div>
         </div>
 
         {/* View body */}
