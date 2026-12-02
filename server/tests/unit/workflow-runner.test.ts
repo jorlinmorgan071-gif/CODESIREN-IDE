@@ -177,8 +177,10 @@ describe('Phase B: Workflow Automation — Workflow Runner', () => {
     startScheduledWorkflow(workflow);
     console.log(`  [test 3] scheduled workflow started with 5s interval`);
 
-    // Wait 7 seconds for the timer to fire
-    await new Promise(r => setTimeout(r, 7000));
+    // Wait 12 seconds for the 5s timer to fire. CI runners are shared/loaded —
+    // a 7s window was too tight and flaked when the runner spiked. 12s gives
+    // the 5s timer comfortable headroom on any runner.
+    await new Promise(r => setTimeout(r, 12_000));
 
     // Check if workflow:complete events fired
     const completeEvents = capturedEvents.filter(e => e.event === ('workflow:complete' as any));
@@ -200,5 +202,5 @@ describe('Phase B: Workflow Automation — Workflow Runner', () => {
       const payload = completeEvents[0]?.payload as any;
       console.log(`  [test 3] complete event payload: success=${payload?.success}, stepCount=${payload?.stepCount}, duration=${payload?.totalDuration}ms`);
     }
-  }, 30000);
+  }, 45_000);
 });

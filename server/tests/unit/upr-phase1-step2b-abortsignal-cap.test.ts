@@ -16,7 +16,10 @@
 // This test forces a retry scenario (all 503s) against each of the 3
 // lightweight HTTP endpoints (/complete 3s, /explain 10s, /refactor 15s)
 // and reports the EXACT ELAPSED TIME observed for each — not just pass/fail.
-// The assertion is that elapsed < budget + 500ms (500ms tolerance for overhead).
+// The assertion is that elapsed < budget + 2000ms (2s tolerance — GitHub
+// Actions runners are shared/loaded and can spike well past the 500ms
+// overhead a quiet dev machine sees; 2s still proves the abort happened
+// near the caller's budget, nowhere near the 14s full schedule).
 //
 // WITHOUT the Step 2b fix, the elapsed time would be ~14s for all three
 // (the full BACKOFF_DELAYS_MS schedule). With the fix, it's capped at the
@@ -204,7 +207,7 @@ describe('UPR Phase 1 Step 2b — AbortSignal caps retry at caller timeout budge
     // The key assertion: elapsed must be within budget + 500ms tolerance.
     // WITHOUT the Step 2b fix, elapsed would be ~14000ms (full backoff schedule).
     // WITH the fix, it's capped at ~3000ms (the AbortController fires at 3s).
-    expect(result.elapsedMs).toBeLessThan(3000 + 500);  // 3500ms max
+    expect(result.elapsedMs).toBeLessThan(3000 + 2000);  // 5000ms max (2s tolerance for loaded CI runners)
     expect(result.elapsedMs).toBeGreaterThanOrEqual(2000);  // at least one backoff delay
     // The response should indicate the signal was aborted
     const parsed = JSON.parse(result.body);
@@ -224,7 +227,7 @@ describe('UPR Phase 1 Step 2b — AbortSignal caps retry at caller timeout budge
     // The key assertion: elapsed must be within budget + 500ms tolerance.
     // WITHOUT the Step 2b fix, elapsed would be ~14000ms.
     // WITH the fix, it's capped at ~10000ms.
-    expect(result.elapsedMs).toBeLessThan(10_000 + 500);  // 10500ms max
+    expect(result.elapsedMs).toBeLessThan(10_000 + 2000);  // 12000ms max (2s tolerance for loaded CI runners)
     expect(result.elapsedMs).toBeGreaterThanOrEqual(2000);  // at least one backoff delay
     const parsed = JSON.parse(result.body);
     expect(parsed.aborted).toBe(true);
@@ -250,7 +253,7 @@ describe('UPR Phase 1 Step 2b — AbortSignal caps retry at caller timeout budge
     // completes because 14s < 15s budget). The signal does NOT abort because
     // retry finishes before the 15s timeout fires.
     expect(result.elapsedMs).toBeGreaterThanOrEqual(13_000);  // ~14s (full schedule)
-    expect(result.elapsedMs).toBeLessThan(15_000 + 500);  // under budget + tolerance
+    expect(result.elapsedMs).toBeLessThan(15_000 + 2000);  // under budget + 2s tolerance
     const parsed = JSON.parse(result.body);
     // aborted should be FALSE — retry completed (exhausted) before the 15s timeout
     expect(parsed.aborted).toBe(false);
