@@ -34,7 +34,13 @@ jobs:
       # buildTestCommand / parseVitestJson tests run (fast). Set
       # RUN_INTEGRATION=1 to exercise the real spawn-based integration tests
       # (heavy: ~4×240s).
-      - run: npm run test -- --exclude tests/unit/ghost-remediation.test.ts --exclude tests/unit/workflow-runner.test.ts --exclude tests/unit/upr-phase1-step2b-abortsignal-cap.test.ts
+      # ghost-remediation.test.ts remains excluded: it runs real `npm audit fix`
+      # against the live npm registry (network-dependent, ~12s) and needs per-
+      # test gating (network vs pure) before it's CI-safe. workflow-runner +
+      # upr-phase1-step2b-abortsignal-cap were un-excluded — verified passing
+      # (local: real typecheck steps + real AbortSignal timeout budgets, ~58s,
+      # no network, reliable).
+      - run: npm run test -- --exclude tests/unit/ghost-remediation.test.ts
       - run: bash ../scripts/grep-audit.sh
       - name: Boot smoke test (health + Express 5 route integrity)
         # Boots the real server and confirms:
