@@ -74,7 +74,7 @@ function seedEntries(): ProviderRegistryEntry[] {
 //     blocklist check so mocked fetches against api.example.com etc. still
 //     exercise the detection logic.
 
-export function validateProviderApiUrl(rawUrl: string, opts: { isCustom?: boolean } = {}): { ok: boolean; error?: string } {
+export async function validateProviderApiUrl(rawUrl: string, opts: { isCustom?: boolean } = {}): Promise<{ ok: boolean; error?: string }> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -121,7 +121,7 @@ async function validateExternalDestinationSync(url: URL): Promise<{ ok: boolean;
 export async function assertProviderUrlAllowed(entry: ProviderRegistryEntry): Promise<{ ok: boolean; error?: string }> {
   const usesOverride = entry.apiUrl !== entry.defaultApiUrl;
   if (!entry.isCustom && !usesOverride) return { ok: true };
-  const shape = validateProviderApiUrl(entry.apiUrl, { isCustom: true });
+  const shape = await validateProviderApiUrl(entry.apiUrl, { isCustom: true });
   if (!shape.ok) return shape;
   if (process.env.NODE_ENV === 'test') return { ok: true };
   return validateExternalDestinationSync(new URL(entry.apiUrl));
@@ -465,14 +465,14 @@ export function classifyProvider(answers: {
   return { category, warning };
 }
 
-export function updateProviderConfig(id: string, patch: { apiUrl?: string; apiKey?: string }): { entry?: ProviderRegistryEntry; error?: string } {
+export async function updateProviderConfig(id: string, patch: { apiUrl?: string; apiKey?: string }): Promise<{ entry?: ProviderRegistryEntry; error?: string }> {
   const entry = entries.get(id);
   if (!entry) return { error: `Unknown provider: ${id}` };
   // SECURITY FIX (audit): reject unsafe apiUrl overrides synchronously
   // (shape + private-IP checks). Full DNS-level egress validation happens
   // again at request time in testAndLoadModels() / assertProviderUrlAllowed().
   if (patch.apiUrl !== undefined && patch.apiUrl !== '') {
-    const validation = validateProviderApiUrl(patch.apiUrl, { isCustom: true });
+    const validation = await validateProviderApiUrl(patch.apiUrl, { isCustom: true });
     if (!validation.ok) {
       return { error: validation.error ?? 'Invalid or blocked API URL' };
     }

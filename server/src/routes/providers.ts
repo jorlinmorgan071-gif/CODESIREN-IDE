@@ -117,10 +117,10 @@ providersRouter.post('/:id/test', requireAuth, async (req, res) => {
   // If the user sent a new apiKey in the body, apply it before testing.
   // This allows the "Test" button to work even if the user hasn't saved yet.
   if (typeof req.body?.apiKey === 'string' && req.body.apiKey) {
-    updateProviderConfig(providerId, { apiKey: req.body.apiKey });
+    await updateProviderConfig(providerId, { apiKey: req.body.apiKey });
   }
   if (typeof req.body?.apiUrl === 'string' && req.body.apiUrl) {
-    updateProviderConfig(providerId, { apiUrl: req.body.apiUrl });
+    await updateProviderConfig(providerId, { apiUrl: req.body.apiUrl });
   }
 
   const result = await testAndLoadModels(providerId);
@@ -141,7 +141,7 @@ providersRouter.post('/:id/test', requireAuth, async (req, res) => {
 });
 
 // PATCH /api/hub/:id — update apiUrl / apiKey
-providersRouter.patch('/:id', requireAuth, (req, res) => {
+providersRouter.patch('/:id', requireAuth, async (req, res) => {
   const providerId = req.params.id;
   const entry = getProvider(providerId);
   if (!entry) {
@@ -158,8 +158,12 @@ providersRouter.patch('/:id', requireAuth, (req, res) => {
     return;
   }
 
-  const updated = updateProviderConfig(providerId, patch);
-  res.json({ provider: serializeProvider(updated!) });
+  const result = await updateProviderConfig(providerId, patch);
+  if (!result.entry) {
+    res.status(400).json({ error: result.error ?? 'Update failed' });
+    return;
+  }
+  res.json({ provider: serializeProvider(result.entry) });
 });
 
 // POST /api/hub/:id/select-voice — select a voice system-wide (TTS category only)
@@ -234,7 +238,7 @@ providersRouter.delete('/:id', requireAuth, (req, res) => {
 // Body: { displayName, apiUrl, apiKey?, whatDoesItDo }
 // whatDoesItDo is classified into a category via classifyProvider().
 // For TTS providers, apiUrl may be empty (skipped per spec).
-providersRouter.post('/onboard', requireAuth, (req, res) => {
+providersRouter.post('/onboard', requireAuth, async (req, res) => {
   const { displayName, apiUrl, apiKey, whatDoesItDo } = req.body ?? {};
 
   if (typeof displayName !== 'string' || !displayName.trim()) {
@@ -265,12 +269,19 @@ providersRouter.post('/onboard', requireAuth, (req, res) => {
   const finalApiUrl = typeof apiUrl === 'string' ? apiUrl : '';
 
   // Onboard the custom provider
-  const entry = onboardCustomProvider({
+  const { entry, error } = await onboardCustomProvider({
     displayName: displayName.trim(),
     category: classification.category,
     apiUrl: finalApiUrl,
     apiKey: typeof apiKey === 'string' ? apiKey : '',
   });
+  if (!entry) {
+    res.status(400).json({
+      success: false,
+      error: error ?? 'Onboarding failed',
+    });
+    return;
+  }
 
   res.status(201).json({
     success: true,

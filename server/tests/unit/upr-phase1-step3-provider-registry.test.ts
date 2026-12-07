@@ -237,7 +237,7 @@ describe('UPR Phase 1 Step 3 — ProviderRegistry', () => {
   // ── TEST 7: No API key set → specific, visible error ─────────────────
   it('OpenRouter: no API key → specific error telling user to enter a key', async () => {
     // Clear the key
-    updateProviderConfig('openrouter', { apiKey: '' });
+    await updateProviderConfig('openrouter', { apiKey: '' });
 
     const result = await testAndLoadModels('openrouter');
 
@@ -297,7 +297,7 @@ describe('UPR Phase 1 Step 3 — ProviderRegistry', () => {
     expect(getProvider('openrouter')!.connectionTested).toBe(true);
 
     // Now change the API key — models should be cleared
-    updateProviderConfig('openrouter', { apiKey: 'new-key' });
+    await updateProviderConfig('openrouter', { apiKey: 'new-key' });
     expect(getProvider('openrouter')!.models).toEqual([]);
     expect(getProvider('openrouter')!.connectionTested).toBe(false);
     expect(getProvider('openrouter')!.lastError).toBeNull();

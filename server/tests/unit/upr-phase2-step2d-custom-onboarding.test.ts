@@ -65,15 +65,15 @@ describe('UPR Phase 2 Step 2d — Custom provider onboarding', () => {
   });
 
   // ── TEST 2: onboardCustomProvider creates a first-class registry entry ──
-  it('onboardCustomProvider creates a provider that appears in listProviders()', () => {
+  it('onboardCustomProvider creates a provider that appears in listProviders()', async () => {
     const beforeCount = listProviders().length;
 
-    const entry = onboardCustomProvider({
+    const entry = (await onboardCustomProvider({
       displayName: 'My Custom LLM Provider',
       category: 'llm',
       apiUrl: 'https://custom-llm.example.com/api/v1',
       apiKey: 'custom-key-123',
-    });
+    })).entry!;
 
     const afterCount = listProviders().length;
     expect(afterCount).toBe(beforeCount + 1);
@@ -90,13 +90,13 @@ describe('UPR Phase 2 Step 2d — Custom provider onboarding', () => {
   });
 
   // ── TEST 3: onboarded provider can be fetched by ID ────────────────────
-  it('onboarded provider is retrievable via getProvider()', () => {
-    const entry = onboardCustomProvider({
+  it('onboarded provider is retrievable via getProvider()', async () => {
+    const entry = (await onboardCustomProvider({
       displayName: 'Test TTS Provider',
       category: 'tts',
       apiUrl: '',  // TTS providers can skip URL per spec
       apiKey: 'tts-key',
-    });
+    })).entry!;
 
     const fetched = getProvider(entry.id);
     expect(fetched).toBeDefined();
@@ -108,12 +108,12 @@ describe('UPR Phase 2 Step 2d — Custom provider onboarding', () => {
 
   // ── TEST 4: onboarded provider can be test-and-loaded ──────────────────
   it('onboarded LLM provider testAndLoadModels() — fails with fetch error for unknown endpoint', async () => {
-    const entry = onboardCustomProvider({
+    const entry = (await onboardCustomProvider({
       displayName: 'Custom LLM',
       category: 'llm',
       apiUrl: 'https://nonexistent-llm.example.com/api/v1',
       apiKey: 'test-key',
-    });
+    })).entry!;
 
     // Phase 3: custom LLM providers now hit OpenAI-compatible /models endpoint
     // (was: returned "No model-list endpoint" error pre-Phase-3).
@@ -128,13 +128,13 @@ describe('UPR Phase 2 Step 2d — Custom provider onboarding', () => {
   });
 
   // ── TEST 5: onboarded TTS provider with no URL works (skip per spec) ──
-  it('onboarded TTS provider with empty apiUrl is valid (URL skipped per spec)', () => {
-    const entry = onboardCustomProvider({
+  it('onboarded TTS provider with empty apiUrl is valid (URL skipped per spec)', async () => {
+    const entry = (await onboardCustomProvider({
       displayName: 'Local TTS Engine',
       category: 'tts',
       apiUrl: '',
       apiKey: '',
-    });
+    })).entry!;
 
     expect(entry.apiUrl).toBe('');
     expect(entry.category).toBe('tts');
@@ -144,13 +144,13 @@ describe('UPR Phase 2 Step 2d — Custom provider onboarding', () => {
   });
 
   // ── TEST 6: onboarded provider is indistinguishable from preset ──────
-  it('onboarded provider has the same shape as preset providers', () => {
-    const custom = onboardCustomProvider({
+  it('onboarded provider has the same shape as preset providers', async () => {
+    const custom = (await onboardCustomProvider({
       displayName: 'Custom Image Gen',
       category: 'image-video',
       apiUrl: 'https://custom-image.example.com/api',
       apiKey: 'img-key',
-    });
+    })).entry!;
 
     // Compare shape with a preset provider
     const preset = getProvider('openai-image');
@@ -173,18 +173,18 @@ describe('UPR Phase 2 Step 2d — Custom provider onboarding', () => {
   });
 
   // ── TEST 7: End-to-end — onboard + classify + verify category ─────────
-  it('end-to-end: onboard a provider with generate-speech → classified as tts → appears in TTS list', () => {
+  it('end-to-end: onboard a provider with generate-speech → classified as tts → appears in TTS list', async () => {
     // Step 1: Classify
     const { category } = classifyProvider({ whatDoesItDo: 'generate-speech' });
     expect(category).toBe('tts');
 
     // Step 2: Onboard
-    const entry = onboardCustomProvider({
+    const entry = (await onboardCustomProvider({
       displayName: 'Custom Speech Engine',
       category,
       apiUrl: 'https://speech.example.com/api',
       apiKey: 'speech-key',
-    });
+    })).entry!;
 
     // Step 3: Verify it appears in the TTS provider list
     const ttsProviders = listProviders().filter((p) => p.category === 'tts');
@@ -195,19 +195,19 @@ describe('UPR Phase 2 Step 2d — Custom provider onboarding', () => {
   });
 
   // ── TEST 8: Custom provider ID is unique (no collision) ───────────────
-  it('two onboarded providers get different IDs', () => {
-    const entry1 = onboardCustomProvider({
+  it('two onboarded providers get different IDs', async () => {
+    const entry1 = (await onboardCustomProvider({
       displayName: 'Provider A',
       category: 'llm',
       apiUrl: 'https://a.example.com',
       apiKey: '',
-    });
-    const entry2 = onboardCustomProvider({
+    })).entry!;
+    const entry2 = (await onboardCustomProvider({
       displayName: 'Provider B',
       category: 'llm',
       apiUrl: 'https://b.example.com',
       apiKey: '',
-    });
+    })).entry!;
 
     expect(entry1.id).not.toBe(entry2.id);
     expect(getProvider(entry1.id)).toBeDefined();
@@ -310,16 +310,16 @@ describe('UPR Phase 2 Step 2d — Custom provider onboarding', () => {
   });
 
   // ── TEST 11: End-to-end — onboard a real non-preset provider ───────────
-  it('end-to-end: onboard a custom LLM provider → it appears in listProviders with same shape as presets', () => {
+  it('end-to-end: onboard a custom LLM provider → it appears in listProviders with same shape as presets', async () => {
     const beforeCount = listProviders().length;
 
     // Onboard a custom OpenAI-compatible LLM provider (not in the preset list)
-    const entry = onboardCustomProvider({
+    const entry = (await onboardCustomProvider({
       displayName: 'Custom OpenAI-Compatible LLM',
       category: 'llm',
       apiUrl: 'https://custom-llm.example.com/v1',
       apiKey: 'custom-llm-key',
-    });
+    })).entry!;
 
     // Verify it appears in listProviders()
     const afterCount = listProviders().length;

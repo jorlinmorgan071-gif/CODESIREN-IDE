@@ -101,14 +101,14 @@ describe('UPR Phase 3 — API Hub (Information category + delete + reset-key + t
     expect(getProvider('openrouter')).toBeDefined();
   });
 
-  it('deleteProvider on a custom provider removes it from the registry', () => {
+  it('deleteProvider on a custom provider removes it from the registry', async () => {
     const beforeCount = listProviders().length;
-    const entry = onboardCustomProvider({
+    const entry = (await onboardCustomProvider({
       displayName: 'My Custom News',
       category: 'information',
       apiUrl: 'https://example.com',
       apiKey: 'key',
-    });
+    })).entry!;
     expect(listProviders().length).toBe(beforeCount + 1);
     const result = deleteProvider(entry.id);
     expect(result.success).toBe(true);
@@ -297,12 +297,12 @@ describe('UPR Phase 3 — API Hub (Information category + delete + reset-key + t
     const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ data: [{ id: 'custom-model', name: 'Custom Model' }] }), { status: 200 }),
     );
-    const entry = onboardCustomProvider({
+    const entry = (await onboardCustomProvider({
       displayName: 'My Custom LLM',
       category: 'llm',
       apiUrl: 'https://custom-llm.example.com/v1',
       apiKey: 'custom-key',
-    });
+    })).entry!;
     const result = await testAndLoadModels(entry.id);
     expect(result.success).toBe(true);
     expect(result.models.length).toBe(1);
