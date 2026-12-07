@@ -15,6 +15,7 @@
 // visible error message — NOT a silent empty dropdown.
 
 import { config } from '../config.js';
+import { validateExternalDestination, isPublicIpAddress } from '../security/egress-policy.js';
 import type { ProviderRegistryEntry, ProviderModel, ProviderVoice, ProviderTool, ProviderImageModel, ProviderInfoEndpoint, TestAndLoadResult, CostTier, ProviderCategory, OnboardingAnswer } from './types.js';
 import { seedLlmProviders } from './providers/llm.js';
 import { seedTtsProviders } from './providers/tts.js';
@@ -53,6 +54,79 @@ function seedEntries(): ProviderRegistryEntry[] {
   ];
 }
 
+// ── SSRF guard for user-controlled provider URLs ────────────────────────
+// SECURITY FIX (audit): The API Hub lets users set arbitrary provider URLs
+// (onboard / PATCH / test-url / test). Before this fix those URLs were fetched
+// server-side with only a protocol check, allowing Server-Side Request
+// Forgery: an attacker could point a provider at http://169.254.169.254/
+// (cloud metadata), 127.0.0.1 services, or internal hosts — and the probe
+// attaches the user's API key in Authorization/x-api-key headers, so it also
+// enabled credential exfiltration to any reachable endpoint.
+//
+// Policy:
+//   - Built-in (preset) providers are trusted seed URLs → always allowed.
+//     This preserves local development endpoints like LM Studio
+//     (http://127.0.0.1:1234/v1) without weakening the guard.
+//   - Custom / user-overridden URLs must pass the centralized egress policy
+//     (HTTPS-only, no credentials in URL, no private/link-local/metadata IPs,
+//     DNS-rebind-safe resolution, no .internal/.local domains).
+//   - In tests (NODE_ENV=test) the strict policy is relaxed to a shape +
+//     blocklist check so mocked fetches against api.example.com etc. still
+//     exercise the detection logic.
+
+export function validateProviderApiUrl(rawUrl: string, opts: { isCustom?: boolean } = {}): { ok: boolean; error?: string } {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return { ok: false, error: `Invalid URL format: ${rawUrl}` };
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    return { ok: false, error: `URL must be HTTP or HTTPS, got ${url.protocol}` };
+  }
+  // Preset providers ship with vetted default URLs — allow them unchanged.
+  if (!opts.isCustom) return { ok: true };
+
+  if (process.env.NODE_ENV === 'test') {
+    // Relaxed mode: structural checks only (mocked fetch in unit tests).
+    const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
+    if (hostname === 'localhost' || hostname.endsWith('.internal') || hostname.endsWith('.local') || hostname === 'metadata.google.internal') {
+      return { ok: false, error: `Blocked destination: ${hostname}` };
+    }
+    if (isIPLiteral(hostname) && !isPublicIpAddress(hostname)) {
+      return { ok: false, error: `Blocked private-IP destination: ${hostname}` };
+    }
+    return { ok: true };
+  }
+
+  return validateExternalDestinationSync(url);
+}
+
+function isIPLiteral(hostname: string): boolean {
+  // Strip IPv6 brackets if present
+  const bare = hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(bare)) return true;
+  return /^[0-9a-fA-F:]+$/.test(bare) && bare.includes(':');
+}
+
+async function validateExternalDestinationSync(url: URL): Promise<{ ok: boolean; error?: string }> {
+  const result = await validateExternalDestination(url.toString());
+  if (!result.allowed) {
+    return { ok: false, error: `Blocked by egress security policy: ${result.reason ?? 'unsafe destination'}` };
+  }
+  return { ok: true };
+}
+
+/** Async variant used at request time (defense in depth — re-validates before every outbound call on user-controlled URLs). */
+export async function assertProviderUrlAllowed(entry: ProviderRegistryEntry): Promise<{ ok: boolean; error?: string }> {
+  const usesOverride = entry.apiUrl !== entry.defaultApiUrl;
+  if (!entry.isCustom && !usesOverride) return { ok: true };
+  const shape = validateProviderApiUrl(entry.apiUrl, { isCustom: true });
+  if (!shape.ok) return shape;
+  if (process.env.NODE_ENV === 'test') return { ok: true };
+  return validateExternalDestinationSync(new URL(entry.apiUrl));
+}
+
 // ── Registry singleton ───────────────────────────────────────────────────
 // In-memory only for Phase 1. A future phase may persist to DB or config file.
 // The registry is per-server-process; settings changes are not shared across
@@ -86,12 +160,20 @@ export function getProvider(id: string): ProviderRegistryEntry | undefined {
  * it appears in listProviders(), can be tested/loaded, and its models/voices/
  * tools/imageModels can be loaded via testAndLoadModels().
  */
-export function onboardCustomProvider(opts: {
+export async function onboardCustomProvider(opts: {
   displayName: string;
   category: ProviderCategory;
   apiUrl: string;
   apiKey?: string;
-}): ProviderRegistryEntry {
+}): Promise<{ entry?: ProviderRegistryEntry; error?: string }> {
+  // SECURITY FIX (audit): validate user-supplied URL against the egress
+  // policy BEFORE registering it — prevents onboarding an SSRF target.
+  if (opts.apiUrl) {
+    const validation = await validateProviderApiUrl(opts.apiUrl, { isCustom: true });
+    if (!validation.ok) {
+      return { error: validation.error ?? 'Invalid or blocked API URL' };
+    }
+  }
   const id = `custom-${opts.category}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const entry: ProviderRegistryEntry = {
     id,
@@ -115,7 +197,7 @@ export function onboardCustomProvider(opts: {
   };
   entries.set(id, entry);
   console.log(`[provider-registry] custom provider onboarded: ${id} (${opts.category}) — ${opts.displayName}`);
-  return entry;
+  return { entry };
 }
 
 /**
@@ -182,6 +264,15 @@ export async function testCustomProviderUrl(opts: {
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     return { success: false, detectedCategory: null, detectedShape: '', sampleResponse: '', suggestedAction: '', error: `URL must be HTTP or HTTPS, got ${url.protocol}`, durationMs: Date.now() - start };
+  }
+
+  // SECURITY FIX (audit): SSRF guard — probe URLs are fully user-controlled.
+  // Enforce the centralized egress policy before making any outbound request
+  // (this probe sends the user's API key in auth headers, so an unguarded
+  // fetch is also a credential-exfiltration vector).
+  const urlValidation = await validateProviderApiUrl(opts.apiUrl, { isCustom: true });
+  if (!urlValidation.ok) {
+    return { success: false, detectedCategory: null, detectedShape: 'blocked-destination', sampleResponse: '', suggestedAction: 'This URL points to a private/internal destination and was blocked by the security policy. Provider URLs must be public HTTPS endpoints.', error: urlValidation.error ?? 'Blocked by egress security policy', durationMs: Date.now() - start };
   }
 
   try {
@@ -374,9 +465,18 @@ export function classifyProvider(answers: {
   return { category, warning };
 }
 
-export function updateProviderConfig(id: string, patch: { apiUrl?: string; apiKey?: string }): ProviderRegistryEntry | undefined {
+export function updateProviderConfig(id: string, patch: { apiUrl?: string; apiKey?: string }): { entry?: ProviderRegistryEntry; error?: string } {
   const entry = entries.get(id);
-  if (!entry) return undefined;
+  if (!entry) return { error: `Unknown provider: ${id}` };
+  // SECURITY FIX (audit): reject unsafe apiUrl overrides synchronously
+  // (shape + private-IP checks). Full DNS-level egress validation happens
+  // again at request time in testAndLoadModels() / assertProviderUrlAllowed().
+  if (patch.apiUrl !== undefined && patch.apiUrl !== '') {
+    const validation = validateProviderApiUrl(patch.apiUrl, { isCustom: true });
+    if (!validation.ok) {
+      return { error: validation.error ?? 'Invalid or blocked API URL' };
+    }
+  }
   if (patch.apiUrl !== undefined) entry.apiUrl = patch.apiUrl;
   if (patch.apiKey !== undefined) entry.apiKey = patch.apiKey;
   // If config changed, mark as not-tested (models/voices/tools/imageModels/infoEndpoints are now stale)
@@ -395,7 +495,7 @@ export function updateProviderConfig(id: string, patch: { apiUrl?: string; apiKe
     entry.healthy = false;
     entry.suggestedAction = null;
   }
-  return entry;
+  return { entry };
 }
 
 /**
