@@ -551,3 +551,67 @@ export async function applyVoiceProvider(settings: VoiceSettings): Promise<void>
     }
   }
 }
+
+// ── Phase 2 (item 20): SSML + prosody layer ───────────────────────────────
+//
+// Translates agent state into prosody parameters (pitch, rate, emotion) and
+// wraps utterance text in SSML <prosody> tags for providers that accept SSML
+// (ElevenLabs, Kokoro). Pure functions — no side effects — so they're unit-
+// testable without a TTS provider.
+//
+// Mapping rationale (item 20 acceptance: "Agent in a thinking state uses lower
+// pitch and rate"):
+//   thinking → lower pitch (-1.5st), slower rate (0.85×) — measured, deliberate
+//   happy    → higher pitch (+1.5st), faster rate (1.1×) — bright, energetic
+//   success  → slightly higher (+1.0st), slightly faster (1.05×) — positive
+//   error    → lower (-2.0st), slower (0.8×) — subdued, careful
+//   neutral  → default (medium pitch, 1.0× rate)
+
+export type AgentVoiceState = 'neutral' | 'thinking' | 'happy' | 'error' | 'success';
+
+export interface ProsodyParams {
+  /** Pitch shift in semitones (-2..2; 0 = default/medium). */
+  pitch: number;
+  /** Speaking rate as a multiplier (0.5..2.0; 1.0 = default). */
+  rate: number;
+  /** Emotional tint (informational for providers that model emotion). */
+  emotion: 'neutral' | 'happy' | 'sad' | 'thinking';
+}
+
+export function prosodyForAgentState(state: AgentVoiceState): ProsodyParams {
+  switch (state) {
+    case 'thinking':
+      return { pitch: -1.5, rate: 0.85, emotion: 'thinking' };
+    case 'happy':
+      return { pitch: 1.5, rate: 1.1, emotion: 'happy' };
+    case 'success':
+      return { pitch: 1.0, rate: 1.05, emotion: 'happy' };
+    case 'error':
+      return { pitch: -2.0, rate: 0.8, emotion: 'sad' };
+    case 'neutral':
+    default:
+      return { pitch: 0, rate: 1.0, emotion: 'neutral' };
+  }
+}
+
+/**
+ * Wrap utterance text in an SSML <speak><prosody> tag with the given pitch +
+ * rate. Providers that accept SSML (ElevenLabs, Kokoro) parse this; providers
+ * that don't are passed the plain text by the caller.
+ *
+ * pitch 0 → "medium"; otherwise "<n>st" (e.g. "+1.5st", "-2st").
+ * rate 1.0 → "medium"; otherwise "<percent>%" (e.g. "85%", "110%").
+ */
+export function toSSML(text: string, prosody: ProsodyParams): string {
+  const pitch = prosody.pitch === 0 ? 'medium' : `${prosody.pitch > 0 ? '+' : ''}${prosody.pitch}st`;
+  const rate = prosody.rate === 1.0 ? 'medium' : `${Math.round(prosody.rate * 100)}%`;
+  return `<speak><prosody pitch="${pitch}" rate="${rate}">${escapeXml(text)}</prosody></speak>`;
+}
+
+function escapeXml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
