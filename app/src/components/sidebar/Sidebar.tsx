@@ -7,9 +7,9 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Search, Plus, ChevronLeft, Pin, Trash2, Edit3, FolderPlus,
+  Search, Plus, ChevronLeft, Trash2, Edit3,
   Image as ImageIcon, FileText, Newspaper, Clock, Folder, Settings as SettingsIcon,
-  MessageSquare, X, Download, Sparkles, Hammer,
+  MessageSquare, X, Download, Hammer,
 } from 'lucide-react';
 import { useApp } from '@/store/AppContext';
 import { useRelay } from '@/store/RelayContext';
@@ -38,7 +38,7 @@ const DISCOVER_ITEMS: CardStackItem[] = [
 // ── Main Sidebar component ───────────────────────────────────────────────
 
 export function Sidebar({ expanded, onToggle, onNavigate, onOpenSettings, onNewChat, onSelectChat }: SidebarProps) {
-  const { state } = useApp();
+  const { state, renameChatSession, deleteChatSession } = useApp();
   const relay = useRelay();
   const [section, setSection] = useState<SidebarSection>('main');
   const [searchQuery, setSearchQuery] = useState('');
@@ -248,10 +248,8 @@ export function Sidebar({ expanded, onToggle, onNavigate, onOpenSettings, onNewC
                     </span>
                     {/* Per-chat actions (show on hover) */}
                     <div className="hidden group-hover:flex items-center gap-0.5">
-                      <button onClick={(e) => { e.stopPropagation(); }} className="p-0.5 rounded hover:bg-[var(--surface-dark)]" title="Pin"><Pin className="w-3 h-3" style={{ color: 'var(--muted-silver)' }} /></button>
-                      <button onClick={(e) => { e.stopPropagation(); }} className="p-0.5 rounded hover:bg-[var(--surface-dark)]" title="Rename"><Edit3 className="w-3 h-3" style={{ color: 'var(--muted-silver)' }} /></button>
-                      <button onClick={(e) => { e.stopPropagation(); }} className="p-0.5 rounded hover:bg-[var(--surface-dark)]" title="Add to project"><FolderPlus className="w-3 h-3" style={{ color: 'var(--muted-silver)' }} /></button>
-                      <button onClick={(e) => { e.stopPropagation(); }} className="p-0.5 rounded hover:bg-[var(--surface-dark)]" title="Delete"><Trash2 className="w-3 h-3" style={{ color: 'var(--muted-silver)' }} /></button>
+                      <button onClick={(e) => { e.stopPropagation(); const name = window.prompt('Rename chat', chat.name); if (name) renameChatSession(chat.id, name); }} className="p-0.5 rounded hover:bg-[var(--surface-dark)]" title="Rename"><Edit3 className="w-3 h-3" style={{ color: 'var(--muted-silver)' }} /></button>
+                      <button onClick={(e) => { e.stopPropagation(); if (window.confirm('Delete this chat? This cannot be undone.')) deleteChatSession(chat.id); }} className="p-0.5 rounded hover:bg-[var(--surface-dark)]" title="Delete"><Trash2 className="w-3 h-3" style={{ color: 'var(--muted-silver)' }} /></button>
                     </div>
                   </div>
                 ))}
@@ -294,11 +292,18 @@ export function Sidebar({ expanded, onToggle, onNavigate, onOpenSettings, onNewC
                 Double-click to open fullscreen
               </div>
               {/* Empty state — no AI-generated images yet */}
-              <div className="flex flex-col items-center justify-center py-12">
+              <div className="flex flex-col items-center justify-center py-12 gap-2">
                 <ImageIcon className="w-8 h-8 mb-2" style={{ color: 'var(--muted-silver)' }} />
                 <span className="text-[11px]" style={{ color: 'var(--muted-silver)' }}>
                   No images generated yet
                 </span>
+                <button
+                  onClick={() => onNavigate('chat')}
+                  className="text-[11px] px-3 py-1.5 rounded-md transition-colors hover:bg-[var(--surface-raised)]"
+                  style={{ color: 'var(--siren-red)', border: '1px solid var(--border-subtle)' }}
+                >
+                  Generate an image in chat
+                </button>
               </div>
             </div>
           )}
@@ -370,6 +375,7 @@ export function Sidebar({ expanded, onToggle, onNavigate, onOpenSettings, onNewC
                 Projects
               </div>
               <button
+                onClick={() => onNavigate('chat')}
                 className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-[12px] transition-colors hover:bg-[var(--surface-raised)]"
                 style={{ color: 'var(--bright-silver)', border: '1px solid var(--border-subtle)' }}
               >
@@ -377,7 +383,9 @@ export function Sidebar({ expanded, onToggle, onNavigate, onOpenSettings, onNewC
                 New Project World
               </button>
               <div className="text-[11px] text-center py-4" style={{ color: 'var(--muted-silver)' }}>
-                No projects created yet
+                No projects created yet.
+                <br />
+                Press <span style={{ color: 'var(--siren-red)' }}>New Project World</span> to start a project in chat.
               </div>
             </div>
           )}
@@ -462,11 +470,19 @@ export function Sidebar({ expanded, onToggle, onNavigate, onOpenSettings, onNewC
             </button>
             <img src={fullscreenImage} alt="Fullscreen" className="max-w-[90vw] max-h-[90vh] rounded-lg" />
             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
-              <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px]" style={{ backgroundColor: 'var(--surface-raised)', color: 'var(--bright-silver)', border: '1px solid var(--border-subtle)' }}>
-                <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--siren-red)' }} />
-                Edit with AI
-              </button>
-              <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px]" style={{ backgroundColor: 'var(--surface-raised)', color: 'var(--bright-silver)', border: '1px solid var(--border-subtle)' }}>
+              <button
+                onClick={() => {
+                  if (!fullscreenImage) return;
+                  const a = document.createElement('a');
+                  a.href = fullscreenImage;
+                  a.download = `code-siren-image-${Date.now()}.png`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px]"
+                style={{ backgroundColor: 'var(--surface-raised)', color: 'var(--bright-silver)', border: '1px solid var(--border-subtle)' }}
+              >
                 <Download className="w-3.5 h-3.5" />
                 Download
               </button>
