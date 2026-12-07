@@ -1,23 +1,38 @@
 // server/src/orchestration/voice-intent-router.ts
-// Phase B: Hands-Free — Voice-to-Code-Written v1.
+// Phase B / Phase 2: Hands-Free — Voice-to-Code-Written v2.
 //
 // Classifies voice transcripts into { type, params?, confidence } using a
 // structured LLM call with a strict JSON schema. Biases toward 'chat' on
-// low confidence — ambiguous input never triggers a write path.
+// low confidence — ambiguous input never triggers a write/exec path.
 //
-// v1 scope: three structured capabilities are exposed to voice:
+// v2 scope (items 5 + 21): SEVEN structured capabilities + chat fallback:
 //   - write-route      → BackendAgent.generateRoute()
 //   - write-migration  → DatabaseAgent.designMigration()
 //   - write-component  → UIDesigner.generateComponent()
+//   - write-test       → architect/code-review (generate a test file)
+//   - refactor         → architect (refactor an existing file)
+//   - terminal         → terminal agent (shell command; classify-command preview)
+//   - code             → architect (free-form code generation)
 //
-// Everything else falls through to 'chat'. No free-form code generation.
-// No editing of existing files.
+// Everything else falls through to 'chat'. v2 also adds editing of existing
+// files (refactor), free-form code (code), test generation (write-test), and
+// shell commands (terminal). The wake-word helpers (WAKE_WORDS / stripWakeWord
+// / containsWakeWord) are the single source of truth shared with the client
+// detector (item 21) so the spoken wake word is never forwarded as the command.
 
 import { modelRouter } from './model-router.js';
 
-export type VoiceIntentType = 'chat' | 'write-route' | 'write-migration' | 'write-component';
+export type VoiceIntentType =
+  | 'chat'
+  | 'write-route'
+  | 'write-migration'
+  | 'write-component'
+  | 'write-test'
+  | 'refactor'
+  | 'terminal'
+  | 'code';
 
-// ── Params shapes for each write capability ─────────────────────────────
+// ── Params shapes for each capability ───────────────────────────────────
 
 export interface WriteRouteParams {
   routeName: string;       // e.g. "login" → src/routes/login.ts
@@ -39,7 +54,34 @@ export interface WriteComponentParams {
   includeAnimation?: boolean; // include motion/react import
 }
 
-export type WriteParams = WriteRouteParams | WriteMigrationParams | WriteComponentParams;
+export interface WriteTestParams {
+  targetFile: string;       // e.g. "foo.ts" → generate foo.test.ts
+  description: string;      // e.g. "unit tests for the login handler"
+}
+
+export interface RefactorParams {
+  targetFile: string;       // e.g. "src/auth/login.ts"
+  description: string;      // e.g. "use async/await instead of .then chains"
+}
+
+export interface TerminalParams {
+  command: string;          // e.g. "npm test" — goes through classify-command + Ghost-Mode approval
+  description?: string;     // optional human-readable intent (e.g. "open terminal" when command is "")
+}
+
+export interface CodeParams {
+  description: string;      // free-form code request, e.g. "write a function that hashes passwords"
+  language?: string;        // e.g. "typescript", "python" (optional)
+}
+
+export type WriteParams =
+  | WriteRouteParams
+  | WriteMigrationParams
+  | WriteComponentParams
+  | WriteTestParams
+  | RefactorParams
+  | TerminalParams
+  | CodeParams;
 
 export interface VoiceIntent {
   type: VoiceIntentType;
@@ -50,9 +92,17 @@ export interface VoiceIntent {
 
 export const CONFIDENCE_THRESHOLD = 0.7;  // below this, always 'chat'
 
-// The trigger phrase that must be present before the router is invoked.
-// Distinct, deliberate, unlikely to occur in normal speech. Does NOT
-// overlap with "Hey Siren" (the deferred wake word).
+// ── Wake words (item 21) ────────────────────────────────────────────────
+//
+// Always-on detection happens client-side (Web Audio API); this list is the
+// single source of truth the server uses to strip a leading wake word from a
+// transcript before classification, so "Hey Code Siren run the tests" is
+// classified as the terminal intent "run the tests", not as chat.
+
+export const WAKE_WORDS = ['hey code siren', 'hey siren', 'jarvis'] as const;
+
+// The trigger phrase (distinct from the wake word) is an explicit "go" command
+// used in push-to-speak mode. It does NOT overlap with the wake words.
 const TRIGGER_PHRASE_PATTERNS: RegExp[] = [
   /^go\s*,?\s*siren\b/i,
   /^that'?s?\s+it\s*,?\s*siren\b/i,
@@ -78,25 +128,65 @@ export function stripTriggerPhrase(transcript: string): string {
   return result;
 }
 
-const SYSTEM_PROMPT = `You are a voice intent classifier for Code Siren, an AI-powered IDE.
-Your job: classify the user's spoken request as one of: "chat", "write-route", "write-migration", or "write-component".
+/**
+ * Check if a transcript starts with a wake word ("hey code siren", "hey siren",
+ * "jarvis"). Used by the server to decide whether a wake-word event fired.
+ */
+export function containsWakeWord(transcript: string): boolean {
+  const lower = transcript.trim().toLowerCase();
+  return WAKE_WORDS.some(w => lower.startsWith(w));
+}
 
-"write-route" means: the user is asking to CREATE a NEW backend API route (Express.js).
+/**
+ * Strip a leading wake word from a transcript, returning the remainder (the
+ * actual command). Used after the client wake-word detector fires so the wake
+ * word itself isn't classified as part of the intent.
+ */
+export function stripWakeWord(transcript: string): string {
+  let result = transcript.trim();
+  for (const w of WAKE_WORDS) {
+    // Allow flexible whitespace + optional punctuation between the wake word
+    // and the command: "Hey Code Siren, run the tests" → "run the tests".
+    const re = new RegExp(`^\\s*${w.replace(/\s+/g, '\\s+')}\\s*[,\\.!?]?\\s*`, 'i');
+    result = result.replace(re, '');
+  }
+  return result.trim();
+}
+
+const SYSTEM_PROMPT = `You are a voice intent classifier for Code Siren, an AI-powered IDE.
+Your job: classify the user's spoken request as one of: "chat", "write-route", "write-migration", "write-component", "write-test", "refactor", "terminal", or "code".
+
+"write-route" means: CREATE a NEW backend API route (Express.js).
   Examples: "add a login route", "create a POST /api/register endpoint", "scaffold a users route"
 
-"write-migration" means: the user is asking to CREATE a NEW database migration (SQL file).
+"write-migration" means: CREATE a NEW database migration (SQL file).
   Examples: "create a migration for a users table", "add a migration for user profiles",
   "I need a migration to add a created_at column"
 
-"write-component" means: the user is asking to CREATE a NEW React/UI component.
+"write-component" means: CREATE a NEW React/UI component.
   Examples: "create a UserCard component", "add a button component with animation",
   "make a sidebar component with icons"
 
-"chat" means: anything else — questions, discussions, ambiguous requests, or requests
-that don't clearly map to creating a new file.
+"write-test" means: CREATE a NEW test file for an EXISTING source file the user named.
+  Examples: "create a test file for foo.ts", "write tests for the login handler",
+  "add unit tests for src/auth/login.ts"
+
+"refactor" means: MODIFY/REFACTOR an EXISTING file the user named (not create a new one).
+  Examples: "refactor foo.ts to use async/await", "simplify the login function",
+  "rename the validateUser helper in src/auth/login.ts"
+
+"terminal" means: RUN a shell command (build, test, install, git, etc.).
+  Examples: "run the tests", "install lodash", "git status", "build the project",
+  "open the terminal" (command may be empty when the user just wants the terminal open)
+
+"code" means: a FREE-FORM code request that doesn't fit a structured write path
+  (not a route/migration/component/test/refactor/terminal).
+  Examples: "write me a function that hashes passwords", "generate a regex for validating emails",
+  "write a Python script to rename files"
+
+"chat" means: anything else — questions, discussions, ambiguous requests.
   Examples: "how do I add a login route?" (asking HOW, not DO it),
-  "explain how JWT auth works", "what's the difference between POST and PUT?",
-  "write me a function that hashes passwords" (free-form code, not a component)
+  "explain how JWT auth works", "what's the difference between POST and PUT?"
 
 Respond with ONLY a JSON object, no markdown fences, no explanation.
 
@@ -112,17 +202,35 @@ For "write-migration":
 For "write-component":
 {"type": "write-component", "confidence": 0.90, "params": {"componentName": "UserCard", "description": "a card showing user avatar, name, and email", "includeIcons": true, "includeAnimation": false}}
 
+For "write-test":
+{"type": "write-test", "confidence": 0.90, "params": {"targetFile": "foo.ts", "description": "unit tests for the login handler"}}
+
+For "refactor":
+{"type": "refactor", "confidence": 0.88, "params": {"targetFile": "src/auth/login.ts", "description": "use async/await instead of .then chains"}}
+
+For "terminal":
+{"type": "terminal", "confidence": 0.90, "params": {"command": "npm test", "description": "run the test suite"}}
+
+For "code":
+{"type": "code", "confidence": 0.85, "params": {"description": "write a function that hashes passwords using bcrypt", "language": "typescript"}}
+
 Rules:
 1. If the request is ambiguous or you're not sure, return "chat" with low confidence.
 2. routeName: valid filename (lowercase, hyphens, no spaces): "login", "user-profile".
 3. componentName: PascalCase: "UserCard", "Sidebar", "LoginButton".
-4. description: one-line summary of what the file should do.
-5. isPublic: true ONLY for routes that DON'T need auth (login, register). Default: false.
-6. confidence: 0.0 = not at all, 1.0 = absolutely certain. Below 0.7 → forced to chat.
-7. If the user mentions multiple files or multiple actions, return "chat" (one at a time).
-8. If the user mentions editing/modifying an existing file, return "chat" (v1 only creates new files).
-9. For migrations: the description should capture what tables/columns to create.
-10. For components: includeIcons/includeAnimation are booleans (default false).`;
+4. targetFile: the relative path the user actually named ("foo.ts", "src/auth/login.ts"). If the user did NOT name a specific file, return "chat" — do NOT invent one.
+5. description: one-line summary of what to do.
+6. isPublic: true ONLY for routes that DON'T need auth (login, register). Default: false.
+7. confidence: 0.0..1.0. Below 0.7 → forced to chat.
+8. If the user mentions multiple files or multiple actions, return "chat" (one at a time).
+9. For terminal: command is the exact shell command ("npm test", "git status"). If the user says only "open the terminal", set command="" and description="open terminal".
+10. For code: language is optional (only if the user named one).
+11. Distinguish "write-test" (new test file) from "refactor" (modify existing source): "write tests for foo.ts" → write-test; "refactor foo.ts" → refactor.`;
+
+const VALID_TYPES: readonly string[] = [
+  'chat', 'write-route', 'write-migration', 'write-component',
+  'write-test', 'refactor', 'terminal', 'code',
+];
 
 /**
  * Classify a voice transcript into a VoiceIntent.
@@ -157,6 +265,14 @@ export async function classifyIntent(transcript: string): Promise<VoiceIntent> {
     return { type: 'chat', confidence: 0, rawResponse: `ERROR: ${err.message}` };
   }
 
+  return parseIntentResponse(rawResponse);
+}
+
+/**
+ * Parse a raw LLM response string into a VoiceIntent. Pure + exported so it
+ * can be unit-tested without mocking the ModelRouter.
+ */
+export function parseIntentResponse(rawResponse: string): VoiceIntent {
   try {
     let jsonStr = rawResponse.trim();
     const fenceMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -170,8 +286,7 @@ export async function classifyIntent(transcript: string): Promise<VoiceIntent> {
       params?: any;
     };
 
-    const validTypes = ['chat', 'write-route', 'write-migration', 'write-component'];
-    if (!validTypes.includes(parsed.type ?? '')) {
+    if (!VALID_TYPES.includes(parsed.type ?? '')) {
       console.warn(`[voice-intent-router] invalid type "${parsed.type}" — defaulting to chat`);
       return { type: 'chat', confidence: 0, rawResponse };
     }
@@ -184,7 +299,7 @@ export async function classifyIntent(transcript: string): Promise<VoiceIntent> {
       return { type: 'chat', confidence, rawResponse };
     }
 
-    // Validate params for each write type
+    // ── Validate + sanitize params per type ────────────────────────────
     if (parsed.type === 'write-route') {
       const params = parsed.params;
       if (!params || typeof params.routeName !== 'string' || typeof params.description !== 'string') {
@@ -216,9 +331,7 @@ export async function classifyIntent(transcript: string): Promise<VoiceIntent> {
       return {
         type: 'write-migration',
         confidence,
-        params: {
-          description: String(params.description).slice(0, 500),
-        } as WriteMigrationParams,
+        params: { description: String(params.description).slice(0, 500) } as WriteMigrationParams,
         rawResponse,
       };
     }
@@ -228,7 +341,6 @@ export async function classifyIntent(transcript: string): Promise<VoiceIntent> {
       if (!params || typeof params.componentName !== 'string' || typeof params.description !== 'string') {
         return { type: 'chat', confidence: 0, rawResponse };
       }
-      // Sanitize componentName to PascalCase
       const sanitized = sanitizeComponentName(params.componentName);
       if (!sanitized) {
         return { type: 'chat', confidence: 0, rawResponse };
@@ -243,6 +355,81 @@ export async function classifyIntent(transcript: string): Promise<VoiceIntent> {
           includeIcons: Boolean(params.includeIcons),
           includeAnimation: Boolean(params.includeAnimation),
         } as WriteComponentParams,
+        rawResponse,
+      };
+    }
+
+    if (parsed.type === 'write-test') {
+      const params = parsed.params;
+      if (!params || typeof params.targetFile !== 'string' || typeof params.description !== 'string') {
+        return { type: 'chat', confidence: 0, rawResponse };
+      }
+      const target = sanitizeRelativePath(params.targetFile);
+      if (!target) {
+        return { type: 'chat', confidence: 0, rawResponse };
+      }
+      return {
+        type: 'write-test',
+        confidence,
+        params: {
+          targetFile: target,
+          description: String(params.description).slice(0, 500),
+        } as WriteTestParams,
+        rawResponse,
+      };
+    }
+
+    if (parsed.type === 'refactor') {
+      const params = parsed.params;
+      if (!params || typeof params.targetFile !== 'string' || typeof params.description !== 'string') {
+        return { type: 'chat', confidence: 0, rawResponse };
+      }
+      const target = sanitizeRelativePath(params.targetFile);
+      if (!target) {
+        return { type: 'chat', confidence: 0, rawResponse };
+      }
+      return {
+        type: 'refactor',
+        confidence,
+        params: {
+          targetFile: target,
+          description: String(params.description).slice(0, 500),
+        } as RefactorParams,
+        rawResponse,
+      };
+    }
+
+    if (parsed.type === 'terminal') {
+      const params = parsed.params;
+      if (!params || typeof params.command !== 'string') {
+        return { type: 'chat', confidence: 0, rawResponse };
+      }
+      // Cap command length; the actual safety check happens in classify-command
+      // + the Ghost-Mode approval gate before execution.
+      const command = String(params.command).slice(0, 500).trim();
+      return {
+        type: 'terminal',
+        confidence,
+        params: {
+          command,
+          description: params.description ? String(params.description).slice(0, 200) : undefined,
+        } as TerminalParams,
+        rawResponse,
+      };
+    }
+
+    if (parsed.type === 'code') {
+      const params = parsed.params;
+      if (!params || typeof params.description !== 'string') {
+        return { type: 'chat', confidence: 0, rawResponse };
+      }
+      return {
+        type: 'code',
+        confidence,
+        params: {
+          description: String(params.description).slice(0, 1000),
+          language: params.language ? String(params.language).slice(0, 40) : undefined,
+        } as CodeParams,
         rawResponse,
       };
     }
@@ -264,8 +451,18 @@ function sanitizeFilename(name: string): string {
 
 /** Sanitize a component name: PascalCase, alphanumeric only. */
 function sanitizeComponentName(name: string): string {
-  // Remove non-alphanumeric, then PascalCase
   const cleaned = name.replace(/[^a-zA-Z0-9]/g, '');
   if (!cleaned) return '';
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+/**
+ * Sanitize a relative file path: keep alphanumerics, /, ., _, -, no leading
+ * slash, no ".." traversal. Returns '' if the result is empty or escapes.
+ */
+function sanitizeRelativePath(path: string): string {
+  let p = String(path).trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  p = p.replace(/[^a-zA-Z0-9_.\-\/]/g, '');
+  if (!p || p.startsWith('/') || p.includes('..')) return '';
+  return p;
 }
