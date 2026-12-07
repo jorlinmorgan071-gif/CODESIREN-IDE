@@ -99,7 +99,7 @@ export const CONFIDENCE_THRESHOLD = 0.7;  // below this, always 'chat'
 // transcript before classification, so "Hey Code Siren run the tests" is
 // classified as the terminal intent "run the tests", not as chat.
 
-export const WAKE_WORDS = ['hey code siren', 'hey siren', 'jarvis'] as const;
+export const WAKE_WORDS = ['hey code siren', 'hey siren'] as const;
 
 // The trigger phrase (distinct from the wake word) is an explicit "go" command
 // used in push-to-speak mode. It does NOT overlap with the wake words.
@@ -129,8 +129,8 @@ export function stripTriggerPhrase(transcript: string): string {
 }
 
 /**
- * Check if a transcript starts with a wake word ("hey code siren", "hey siren",
- * "jarvis"). Used by the server to decide whether a wake-word event fired.
+ * Check if a transcript starts with a wake word ("hey code siren" or
+ * "hey siren"). Used by the server to decide whether a wake-word event fired.
  */
 export function containsWakeWord(transcript: string): boolean {
   const lower = transcript.trim().toLowerCase();

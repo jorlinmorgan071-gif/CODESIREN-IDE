@@ -18,16 +18,16 @@ import {
 } from '../../src/orchestration/voice-intent-router.js';
 
 describe('Phase 2: wake-word helpers (item 21)', () => {
-  it('WAKE_WORDS includes "hey code siren" and "jarvis"', () => {
+  it('WAKE_WORDS includes "hey code siren" and "hey siren"', () => {
     expect(WAKE_WORDS).toContain('hey code siren');
-    expect(WAKE_WORDS).toContain('jarvis');
+    expect(WAKE_WORDS).toContain('hey siren');
   });
 
   it('containsWakeWord matches a leading wake word (case-insensitive)', () => {
     expect(containsWakeWord('Hey Code Siren run the tests')).toBe(true);
-    expect(containsWakeWord('jarvis, open the terminal')).toBe(true);
+    expect(containsWakeWord('hey siren, open the terminal')).toBe(true);
     expect(containsWakeWord('hey siren add a route')).toBe(true);
-    expect(containsWakeWord('JARVIS build the project')).toBe(true);
+    expect(containsWakeWord('HEY CODE SIREN build the project')).toBe(true);
   });
 
   it('containsWakeWord is false for normal speech', () => {
@@ -38,7 +38,7 @@ describe('Phase 2: wake-word helpers (item 21)', () => {
 
   it('stripWakeWord removes the leading wake word + optional punctuation', () => {
     expect(stripWakeWord('Hey Code Siren run the tests')).toBe('run the tests');
-    expect(stripWakeWord('jarvis, open the terminal')).toBe('open the terminal');
+    expect(stripWakeWord('hey siren, open the terminal')).toBe('open the terminal');
     expect(stripWakeWord('hey siren add a route')).toBe('add a route');
     expect(stripWakeWord('Hey Code Siren! run the tests')).toBe('run the tests');
   });
