@@ -357,6 +357,14 @@ async function main() {
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+
+  // Phase 1 (Item 2 — Robust / No Crash): never let an unhandled promise
+  // rejection crash the server process. Default Node behavior would terminate
+  // the process, taking down all active WS sessions + the HTTP server. Log it
+  // and keep serving; the error is still surfaced to the operator.
+  process.on('unhandledRejection', (reason) => {
+    console.error('[server] unhandledRejection:', reason);
+  });
 }
 
 main().catch((err) => {

@@ -6,6 +6,7 @@ import { RelayProvider } from '@/store/RelayContext';
 import { LocalVrmaRegistryProvider } from '@/store/LocalVrmaRegistryContext';
 import { CookieConsent } from '@/components/legal/CookieConsent';
 import Home from './pages/Home';
+import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 
 // Phase 5 — lazy-load the Dashboard + Brain routes.
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -31,6 +32,7 @@ function Fallback() {
 
 export default function App() {
   return (
+    <AppErrorBoundary>
     <AppProvider>
       <VoiceSessionProvider>
         <LocalVrmaRegistryProvider>
@@ -83,5 +85,6 @@ export default function App() {
         </LocalVrmaRegistryProvider>
       </VoiceSessionProvider>
     </AppProvider>
+    </AppErrorBoundary>
   );
 }

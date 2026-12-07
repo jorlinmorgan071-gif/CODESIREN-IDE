@@ -37,7 +37,7 @@ interface DiagnosticData {
   };
 }
 
-export function RecoveryPanel() {
+export function RecoveryPanel({ boundaryError }: { boundaryError?: { message: string; stack?: string } } = {}) {
   const [diagnostic, setDiagnostic] = useState<DiagnosticData | null>(null);
   const [switching, setSwitching] = useState(false);
   const [switchResult, setSwitchResult] = useState<string | null>(null);
@@ -174,6 +174,42 @@ export function RecoveryPanel() {
     setDiagnostic(null);
     setSwitchResult(null);
   };
+
+  // App-root error-boundary mode (Phase 1, Item 2): when a render error
+  // propagates to AppErrorBoundary, it renders <RecoveryPanel boundaryError={...} />
+  // so the user sees a recovery surface (error + Reload) instead of a blank
+  // screen. Full-screen, because the rest of the tree failed to render.
+  if (boundaryError) {
+    return (
+      <div
+        className="h-screen w-screen flex flex-col items-center justify-center gap-4 p-6"
+        style={{ backgroundColor: 'var(--void-black)', color: 'var(--steel-silver)' }}
+      >
+        <AlertTriangle className="w-10 h-10" style={{ color: 'var(--siren-red)' }} />
+        <h1 className="text-base font-medium" style={{ color: 'var(--bright-silver)' }}>
+          Application Error
+        </h1>
+        <p className="text-[12px] text-center max-w-md" style={{ color: 'var(--steel-silver)' }}>
+          {boundaryError.message}
+        </p>
+        {import.meta.env.DEV && boundaryError.stack && (
+          <pre
+            className="text-[10px] max-w-lg max-h-40 overflow-auto p-2 rounded"
+            style={{ backgroundColor: 'var(--surface-dark)', color: 'var(--muted-silver)' }}
+          >
+            {boundaryError.stack}
+          </pre>
+        )}
+        <button
+          onClick={() => window.location.reload()}
+          className="px-4 py-2 rounded-md text-[12px] font-medium"
+          style={{ backgroundColor: 'var(--siren-red)', color: 'white' }}
+        >
+          Reload Application
+        </button>
+      </div>
+    );
+  }
 
   return (
     <AnimatePresence>

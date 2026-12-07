@@ -22,7 +22,7 @@ export function requestTimeout(req: Request, res: Response, next: NextFunction):
       });
       res.status(504).json({
         error: 'Request timeout',
-        code: 'TIMEOUT',
+        code: 'E_TIMEOUT',
         timeoutMs: REQUEST_TIMEOUT_MS,
       });
     }
@@ -66,7 +66,7 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
   if (!res.headersSent) {
     res.status(500).json({
       error: 'Internal server error',
-      code: 'INTERNAL',
+      code: 'E_INTERNAL',
       ...(isDev ? { message: err.message, stack: err.stack?.slice(0, 500) } : {}),
     });
   }
@@ -77,7 +77,7 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
 export function notFoundHandler(req: Request, res: Response): void {
   res.status(404).json({
     error: 'Not found',
-    code: 'NOT_FOUND',
+    code: 'E_NOT_FOUND',
     path: req.path,
   });
 }
