@@ -58,9 +58,35 @@ import {
   type WriteRouteParams,
   type WriteMigrationParams,
   type WriteComponentParams,
+  type WriteTestParams,
+  type RefactorParams,
+  type TerminalParams,
+  type CodeParams,
 } from '../../orchestration/voice-intent-router.js';
 import type { BackendRouteResult, MigrationResult, UIGenerateResult } from '../../types.js';
 import { logger } from '../../observability/logger.js';
+import { classifyCommand } from '../../orchestration/classify-command.js';
+
+// Phase 2 (item 5): build the Architect Agent prompt for the free-form code
+// intents (write-test / refactor / code). Pure + exported so it's unit-testable
+// without the AgentManager.
+export function buildCodePrompt(
+  intentType: string,
+  params: WriteTestParams | RefactorParams | CodeParams,
+): string {
+  if (intentType === 'write-test') {
+    const p = params as WriteTestParams;
+    const testFile = p.targetFile.replace(/\.tsx$/, '.test.tsx').replace(/\.ts$/, '.test.ts');
+    return `Generate a test file for ${p.targetFile}. ${p.description}. Write the tests to ${testFile} alongside the source.`;
+  }
+  if (intentType === 'refactor') {
+    const p = params as RefactorParams;
+    return `Refactor the file ${p.targetFile}: ${p.description}. Preserve the existing behavior; modify the existing file in place.`;
+  }
+  const p = params as CodeParams;
+  const langNote = p.language ? ` in ${p.language}` : '';
+  return `Write code${langNote}: ${p.description}`;
+}
 
 // ── Greeting Pool ────────────────────────────────────────────────────────
 // Phase B: Hands-Free — rotating greeting pool with time-context tags.
@@ -442,6 +468,47 @@ class VoiceProxy {
         return;
       }
 
+      // Phase 2 (items 5 + 21): the four new write/code/terminal intents.
+      if (intent.type === 'write-test' && intent.params) {
+        const params = intent.params as WriteTestParams;
+        const proposedAction = `Generate a test file for ${params.targetFile} — ${params.description}. The Architect Agent will draft the tests and Code Review will gate the write.`;
+        await this.startWriteConfirmation(sessionId, intent, proposedAction);
+        return;
+      }
+
+      if (intent.type === 'refactor' && intent.params) {
+        const params = intent.params as RefactorParams;
+        const proposedAction = `Refactor ${params.targetFile}: ${params.description}. The Architect Agent will modify the existing file and Code Review will gate the write.`;
+        await this.startWriteConfirmation(sessionId, intent, proposedAction);
+        return;
+      }
+
+      if (intent.type === 'code' && intent.params) {
+        const params = intent.params as CodeParams;
+        const langNote = params.language ? ` in ${params.language}` : '';
+        const proposedAction = `Generate code${langNote}: ${params.description}. The Architect Agent will draft it.`;
+        await this.startWriteConfirmation(sessionId, intent, proposedAction);
+        return;
+      }
+
+      if (intent.type === 'terminal' && intent.params) {
+        const params = intent.params as TerminalParams;
+        // classify-command gives the deterministic shell preview shown in the
+        // approval dialog (item 21: "classify-command deterministic shell-preview
+        // is retained"). Blocked commands surface the blocklist reason.
+        const cls = classifyCommand(params.command);
+        const preview = params.command
+          ? (cls.blocked
+            ? `BLOCKED: ${cls.blockReason}.`
+            : `${cls.explanation} (risk: ${cls.risk}).`)
+          : '';
+        const proposedAction = params.command
+          ? `Run \`${params.command}\` in the terminal. ${preview}`
+          : `Open the terminal.`;
+        await this.startWriteConfirmation(sessionId, intent, proposedAction);
+        return;
+      }
+
       // type === 'chat' or low confidence — fall through to normal chat.
       if (intent.confidence < 0.7) {
         const promptText = "I heard the trigger phrase, but I'm not sure what you'd like me to create. Could you rephrase? For example: 'Go Siren, add a login route', 'Go Siren, create a migration for a users table', or 'Go Siren, make a UserCard component'.";
@@ -760,6 +827,70 @@ class VoiceProxy {
         } else {
           resultText = `Code Review rejected the component. No file was written.`;
           error = 'rejected';
+        }
+      } else if (intentType === 'write-test' || intentType === 'refactor' || intentType === 'code') {
+        // Phase 2 (item 5): free-form code/test/refactor requests route to the
+        // Architect Agent via the same AgentTask pipeline as typed chat.
+        const p = params as WriteTestParams | RefactorParams | CodeParams;
+        const prompt = buildCodePrompt(intentType, p);
+        const codeTaskId = uuid();
+        const codeTask: AgentTask = {
+          id: codeTaskId,
+          projectId: session.projectId,
+          sessionId: session.projectId,
+          agentId: 'architect-agent',
+          type: intentType === 'write-test' ? 'test' : 'code-gen',
+          description: prompt,
+          context: {
+            projectId: session.projectId,
+            rootPath: '/tmp/code-siren-voice',
+            techStack: {},
+            activeFiles: intentType === 'code' ? [] : [(p as WriteTestParams | RefactorParams).targetFile],
+            userId: session.userId,
+          },
+          priority: 'normal',
+          executionMode: 'single-shot',
+          origin: 'voice',
+          createdAt: Date.now(),
+        };
+        const codeResult = await agentManager.executeAndWait(codeTask);
+        resultText = codeResult.text ?? `Done.`;
+        success = !codeResult.error;
+        if (codeResult.filesTouched?.length) filePath = codeResult.filesTouched[0];
+        if (codeResult.error) error = codeResult.error;
+      } else if (intentType === 'terminal') {
+        // Phase 2 (item 21): shell commands route to the Terminal Agent, which
+        // runs them through its own Ghost-Mode approval + the sandbox. The
+        // voice confirmation above already showed the classify-command preview.
+        const p = params as TerminalParams;
+        if (!p.command) {
+          resultText = `Opening the terminal.`;
+          success = true;
+        } else {
+          const termTaskId = uuid();
+          const termTask: AgentTask = {
+            id: termTaskId,
+            projectId: session.projectId,
+            sessionId: session.projectId,
+            agentId: 'terminal-agent',
+            type: 'device-command',
+            description: p.command,
+            context: {
+              projectId: session.projectId,
+              rootPath: '/tmp/code-siren-voice',
+              techStack: {},
+              activeFiles: [],
+              userId: session.userId,
+            },
+            priority: 'normal',
+            executionMode: 'single-shot',
+            origin: 'voice',
+            createdAt: Date.now(),
+          };
+          const termResult = await agentManager.executeAndWait(termTask);
+          resultText = termResult.text ?? `Command executed.`;
+          success = !termResult.error;
+          if (termResult.error) error = termResult.error;
         }
       } else {
         throw new Error(`Unknown write type: ${intentType}`);
