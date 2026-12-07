@@ -17,6 +17,7 @@ import { ApprovalDialog } from '@/components/modals/ApprovalDialog';
 import { RelayBanner } from '@/components/panels/RelayBanner';
 import { useRelay } from '@/store/RelayContext';
 import { SplitViewPicker, SplitViewContent } from '@/components/layout/SplitView';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 // ── Lazy-loaded heavy components (not needed on initial page load) ────
 // These are loaded ONLY when the user opens them, not on every page load.
@@ -41,6 +42,10 @@ export default function Home() {
   const relay = useRelay();
   const { isActive: voiceActive, toggleVoiceSession } = useVoiceSession();
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  // Responsive (Item 7): on mobile widths the sidebar stays as the 48px icon
+  // rail so the chat keeps the full width; the expanded 280px panel would
+  // leave too little room below 768px.
+  const isMobile = useIsMobile();
 
   // Phase B: Screen Intelligence — screen share state
   const [screenSharing, setScreenSharing] = useState(false);
@@ -430,7 +435,7 @@ export default function Home() {
       <div className="flex-1 flex overflow-hidden">
         {/* Expandable Sidebar (replaces old IconSidebar) */}
         <Sidebar
-          expanded={sidebarExpanded}
+          expanded={sidebarExpanded && !isMobile}
           onToggle={() => setSidebarExpanded(!sidebarExpanded)}
           onNavigate={handleDockNavigate}
           onOpenSettings={toggleSettings}
