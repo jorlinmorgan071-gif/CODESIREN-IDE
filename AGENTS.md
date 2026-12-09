@@ -37,6 +37,11 @@ Equivalent manual install (when `node_modules` is absent or the CLI hangs): fetc
 - `src/components/kokonutui/particle-button.tsx` — animated particle button.
   Deps: `class-variance-authority`, `lucide-react`, `motion` (all already in
   `package.json`). Registry dependency `button` is at `src/components/ui/button.tsx`.
+- `src/components/kokonutui/ai-connect.tsx` — the "connect it right in the
+  message" card (a tool call blocked on a missing app connection, with an
+  OAuth-style connect flow). Deps: `lucide-react`, `motion` (both already in
+  `package.json`). No registry deps. Used by `src/components/settings/McpConnectPanel.tsx`
+  (the MCP connect-prompt UI — Settings → Connections).
 
 ### Shared helpers
 

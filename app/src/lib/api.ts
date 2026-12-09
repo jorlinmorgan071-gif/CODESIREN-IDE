@@ -68,6 +68,25 @@ async function request<T>(path: string, opts: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** A built-in MCP server + its connection/key status (GET /api/mcp/servers). */
+export interface McpServerSummary {
+  def: {
+    id: string;
+    name: string;
+    transport: 'http' | 'stdio';
+    description: string;
+    url?: string;
+    apiKeyHeader?: string;
+    apiKeyEnv?: string;
+    command?: string;
+    args?: string[];
+  };
+  /** User-approved connection (persisted server-side). */
+  connected: boolean;
+  /** Whether the server's API key is present in the server env. */
+  hasKey: boolean;
+}
+
 export const api = {
   async register(email: string, password: string, name: string): Promise<AuthResponse> {
     return request<AuthResponse>('/auth/register', {
@@ -579,5 +598,23 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ text }),
     });
+  },
+
+  // ── MCP connections (Phase 4 item 12 — connect-prompt UI) ──────────────
+  /** List built-in MCP servers + their connection/key status. */
+  listMcpServers(): Promise<{ servers: McpServerSummary[] }> {
+    return request('/mcp/servers');
+  },
+  /** Approve a connection (user approval; persisted). Throws (409) if the server has no key. */
+  connectMcpServer(id: string): Promise<{ ok: boolean; server: McpServerSummary }> {
+    return request(`/mcp/servers/${encodeURIComponent(id)}/connect`, { method: 'POST' });
+  },
+  /** Revoke a connection. */
+  disconnectMcpServer(id: string): Promise<{ ok: boolean; wasConnected: boolean; server: McpServerSummary }> {
+    return request(`/mcp/servers/${encodeURIComponent(id)}/connect`, { method: 'DELETE' });
+  },
+  /** List the tools a connected server exposes. */
+  listMcpTools(id: string): Promise<{ server: string; tools: { name: string; description?: string }[] }> {
+    return request(`/mcp/servers/${encodeURIComponent(id)}/tools`);
   },
 };

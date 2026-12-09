@@ -33,15 +33,17 @@ export interface GenerateSiteOpts {
 
 /** The full pipeline: scaffold + build-verify. Returns the file list + build result. */
 export async function generateSite(prompt: string, outputDir: string, opts: GenerateSiteOpts = {}): Promise<SiteResult> {
-  const generatePage = opts.generatePage ?? defaultGeneratePage;
-  const files = writeScaffold(outputDir, prompt, generatePage);
+  const generatePage = opts.generatePage ?? llmGeneratePage;
+  const files = await writeScaffold(outputDir, prompt, generatePage);
   const build = await buildSite(outputDir, opts.runCommand ?? defaultRunCommand);
   return { prompt, outputDir, files, build };
 }
 
-/** An LLM-backed page generator (production default for richer pages).
- * Wraps modelRouter.stream; falls back to the template on any error so the
- * build always has valid TSX. */
+/** The production-default page generator (Phase 4 follow-up: promoted from
+ * opt-in to the default). Wraps modelRouter.stream; falls back to the template
+ * on any error so the build always has valid TSX — in a no-API-key env (e.g.
+ * CI) the stub engine's output won't contain `export default`, so it falls
+ * back to defaultGeneratePage and the build still passes. */
 export async function llmGeneratePage(prompt: string): Promise<string> {
   const sysPrompt = `${UNIFIED_PERSONA}\n\nYou are a Next.js page generator. Given a one-line idea, produce a single app/page.tsx file: a responsive React landing page (hero, features, footer) using CSS class names (styled by app/globals.css). Return ONLY the TSX file content (no markdown fence, no explanation). It must be valid TSX that compiles.`;
   try {
@@ -83,7 +85,7 @@ export class SiteBuilderAgent extends IAgent {
     yield { type: 'progress', content: `Scaffolding Next.js site for: ${prompt}` };
     if (signal.aborted) return;
     try {
-      const result = await generateSite(prompt, outputDir, { generatePage: defaultGeneratePage });
+      const result = await generateSite(prompt, outputDir, { generatePage: llmGeneratePage });
       yield { type: 'progress', content: `Wrote ${result.files.length} files to ${outputDir}` };
       if (result.build.success) {
         yield { type: 'text', content: `Site built successfully at ${outputDir}. npm run build passed in ${result.build.durationMs}ms.` };

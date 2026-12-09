@@ -6,6 +6,7 @@ import type { ThemeName, VoiceSettings, VoiceProviderOption, KokoroVoiceOption, 
 import { BubbleSettingsPanel } from './BubbleSettingsPanel';
 import { ProviderCard } from '@/components/settings/ProviderCard';
 import { AddCustomApiModal } from '@/components/settings/AddCustomApiModal';
+import { McpConnectPanel } from '@/components/settings/McpConnectPanel';
 import { themes } from '@/store/themes';
 import { api } from '@/lib/api';
 import {
@@ -24,9 +25,10 @@ import {
   Sparkles,
   Bot,
   Plus,
+  Plug,
 } from 'lucide-react';
 
-type SettingsTab = 'models' | 'voice' | 'themes' | 'bubble' | 'security' | 'deployment';
+type SettingsTab = 'models' | 'voice' | 'themes' | 'bubble' | 'security' | 'deployment' | 'connections';
 
 const settingsTabs: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: 'models', label: 'API Hub', icon: Cpu },
@@ -35,6 +37,7 @@ const settingsTabs: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: 'bubble', label: 'Bubble', icon: Sparkles },
   { id: 'security', label: 'Security', icon: Shield },
   { id: 'deployment', label: 'Deployment', icon: Rocket },
+  { id: 'connections', label: 'Connections', icon: Plug },
 ];
 
 const cloudModels = [
@@ -1129,6 +1132,9 @@ export function SettingsModal() {
                   ))}
                 </div>
               )}
+
+              {/* Connections — MCP connect-prompt UI (Phase 4 item 12) */}
+              {activeTab === 'connections' && <McpConnectPanel />}
             </div>
           </div>
         </motion.div>

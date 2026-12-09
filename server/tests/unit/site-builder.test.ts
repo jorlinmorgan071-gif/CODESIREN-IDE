@@ -64,9 +64,9 @@ describe('Phase 4 (item 8): scaffold', () => {
     expect(page).toContain('<main');
   });
 
-  it('writeScaffold writes all files + app/page.tsx to the output dir', () => {
+  it('writeScaffold writes all files + app/page.tsx to the output dir', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'site-builder-'));
-    const written = writeScaffold(dir, 'a portfolio site for a photographer');
+    const written = await writeScaffold(dir, 'a portfolio site for a photographer');
     expect(written).toContain('app/page.tsx');
     expect(written).toContain('package.json');
     expect(existsSync(join(dir, 'app', 'page.tsx'))).toBe(true);

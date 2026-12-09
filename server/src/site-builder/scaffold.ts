@@ -12,8 +12,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** A function that produces the app/page.tsx content from the prompt. */
-export type GeneratePage = (prompt: string) => string;
+/** A function that produces the app/page.tsx content from the prompt. May be
+ * sync (template) or async (LLM-backed); writeScaffold awaits either. */
+export type GeneratePage = (prompt: string) => string | Promise<string>;
 
 /** Derive a human title from a one-line idea (e.g. "a portfolio site for a
  * photographer" -> "Portfolio Photographer"). Drops filler words (articles,
@@ -118,8 +119,10 @@ body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg);
 }
 
 /** Write the full Next.js scaffold to outputDir. Returns the list of written
- * file paths (relative to outputDir). page.tsx comes from generatePage. */
-export function writeScaffold(outputDir: string, prompt: string, generatePage: GeneratePage = defaultGeneratePage): string[] {
+ * file paths (relative to outputDir). page.tsx comes from generatePage (awaited
+ * so async generators like llmGeneratePage + sync generators like
+ * defaultGeneratePage both work). */
+export async function writeScaffold(outputDir: string, prompt: string, generatePage: GeneratePage = defaultGeneratePage): Promise<string[]> {
   const files = scaffoldFiles(prompt);
   const written: string[] = [];
   for (const [rel, content] of Object.entries(files)) {
@@ -131,7 +134,7 @@ export function writeScaffold(outputDir: string, prompt: string, generatePage: G
   // The generated page.
   const pagePath = join(outputDir, 'app', 'page.tsx');
   mkdirSync(join(pagePath, '..'), { recursive: true });
-  writeFileSync(pagePath, generatePage(prompt), 'utf8');
+  writeFileSync(pagePath, await generatePage(prompt), 'utf8');
   written.push('app/page.tsx');
   return written;
 }
