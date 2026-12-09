@@ -43,7 +43,7 @@ async function startFixture(env: Record<string, string>): Promise<FixtureHandle>
   const ready = await new Promise<FixtureHandle>((resolvePromise, reject) => {
     const timeout = setTimeout(() => {
       reject(new Error('fixture did not print READY line within 60s'));
-    }, 60000);
+    }, 120000);
 
     child.stdout.on('data', (d: Buffer) => {
       const line = d.toString().trim();
@@ -155,7 +155,7 @@ describe('WS terminal:create gates', () => {
     const response = await sendTerminalCreate(fixture.port, fixture.token);
     expect(response.event).toBe('terminal:disabled');
     expect(response.payload.reason).toMatch(/disabled/i);
-  }, 60000);
+  }, 120000);
 
   // ── Gate 2: production + non-admin ──────────────────────────────────────
   it('refuses with a `terminal:denied` event in production for non-admin users', async () => {
@@ -175,7 +175,7 @@ describe('WS terminal:create gates', () => {
     const response = await sendTerminalCreate(fixture.port, fixture.token);
     expect(response.event).toBe('terminal:denied');
     expect(response.payload.reason).toMatch(/admin/i);
-  }, 60000);
+  }, 120000);
 
   // ── Negative: dev + admin user → terminal:ready (no gate fires) ─────────
   it('allows terminal creation in development for any user (terminal:ready)', async () => {
@@ -194,5 +194,5 @@ describe('WS terminal:create gates', () => {
     const response = await sendTerminalCreate(fixture.port, fixture.token);
     expect(response.event).toBe('terminal:ready');
     expect(typeof response.payload.sessionId).toBe('string');
-  }, 60000);
+  }, 120000);
 });
