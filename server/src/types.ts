@@ -376,7 +376,11 @@ export type EngineId =
   | 'minimax-llm'    // MiniMax (LLM)
   | 'xiaomi'         // Xiaomi · MiMo
   | 'lmstudio'       // LM Studio (Local)
-  | 'kilocode';      // Kilo Code
+  | 'kilocode'       // Kilo Code
+  // Phase 5+ expansion: gateway aggregators + xAI Grok
+  | 'experientiallabs' // Experiential Labs gateway
+  | 'apinex'           // APInex free-models gateway
+  | 'xai';             // xAI Grok (direct)
 
 export interface ModelRouterRequest {
   agentId: string;

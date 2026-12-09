@@ -26,6 +26,10 @@ const MINIMAX_LLM_DEFAULT_URL = 'https://api.minimax.chat/v1';
 const XIAOMI_DEFAULT_URL = 'https://api.mimo.xiaomi.com/v1';      // MiMo
 const LMSTUDIO_DEFAULT_URL = 'http://127.0.0.1:1234/v1';          // Local
 const KILOCODE_DEFAULT_URL = 'https://code.kilocode.ai/api/v1';
+// Phase 5+ expansion: gateway aggregators + xAI Grok (OpenAI-compatible).
+const EXPERIENTIAL_LABS_DEFAULT_URL = 'https://api.experientiallabs.ai/v1';
+const APINEX_DEFAULT_URL = 'https://api.apinex.bond/v1';
+const XAI_DEFAULT_URL = 'https://api.x.ai/v1';
 
 // ── Seed entries ────────────────────────────────────────────────────────
 
@@ -239,6 +243,48 @@ export function seedLlmProviders(): ProviderRegistryEntry[] {
       defaultApiUrl: KILOCODE_DEFAULT_URL,
       apiUrl: KILOCODE_DEFAULT_URL,
       apiKey: config.KILOCODE_API_KEY || process.env.KILOCODE_API_KEY || '',
+      connectionTested: false,
+      models: [], voices: [], tools: [], imageModels: [],
+      lastError: null, lastLoadedAt: null, infoEndpoints: [],
+      lastHealthCheckAt: null, healthy: false, suggestedAction: null, isCustom: false,
+    },
+    // ── Phase 5+ expansion: gateway aggregators + xAI Grok ──────────────
+    // ExperientialLabs: OpenAI-compatible gateway (https://api.experientiallabs.ai/v1).
+    // Routes to many underlying models; observability at platform.experientiallabs.ai.
+    {
+      id: 'experientiallabs',
+      category: 'llm',
+      displayName: 'Experiential Labs (Gateway)',
+      defaultApiUrl: EXPERIENTIAL_LABS_DEFAULT_URL,
+      apiUrl: EXPERIENTIAL_LABS_DEFAULT_URL,
+      apiKey: config.EXPERIENTIAL_LABS_API_KEY || process.env.EXPERIENTIAL_LABS_API_KEY || '',
+      connectionTested: false,
+      models: [], voices: [], tools: [], imageModels: [],
+      lastError: null, lastLoadedAt: null, infoEndpoints: [],
+      lastHealthCheckAt: null, healthy: false, suggestedAction: null, isCustom: false,
+    },
+    // APInex: OpenAI-compatible gateway with free tier (https://api.apinex.bond/v1).
+    // Free models prefixed with `free/` (e.g. free/glm-5.3-flash, free/claude-sonnet-4.6).
+    {
+      id: 'apinex',
+      category: 'llm',
+      displayName: 'APInex (Free Models Gateway)',
+      defaultApiUrl: APINEX_DEFAULT_URL,
+      apiUrl: APINEX_DEFAULT_URL,
+      apiKey: config.APINEX_API_KEY || process.env.APINEX_API_KEY || '',
+      connectionTested: false,
+      models: [], voices: [], tools: [], imageModels: [],
+      lastError: null, lastLoadedAt: null, infoEndpoints: [],
+      lastHealthCheckAt: null, healthy: false, suggestedAction: null, isCustom: false,
+    },
+    // xAI Grok: OpenAI-compatible (https://api.x.ai/v1). Models: grok-4, grok-4-fast, etc.
+    {
+      id: 'xai',
+      category: 'llm',
+      displayName: 'xAI Grok (Direct)',
+      defaultApiUrl: XAI_DEFAULT_URL,
+      apiUrl: XAI_DEFAULT_URL,
+      apiKey: config.XAI_API_KEY || process.env.XAI_API_KEY || '',
       connectionTested: false,
       models: [], voices: [], tools: [], imageModels: [],
       lastError: null, lastLoadedAt: null, infoEndpoints: [],

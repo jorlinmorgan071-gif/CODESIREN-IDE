@@ -43,6 +43,10 @@ const MINIMAX_LLM_DEFAULT_URL = 'https://api.minimax.chat/v1';
 const XIAOMI_DEFAULT_URL = 'https://api.mimo.xiaomi.com/v1';      // MiMo
 const LMSTUDIO_DEFAULT_URL = 'http://127.0.0.1:1234/v1';          // Local
 const KILOCODE_DEFAULT_URL = 'https://code.kilocode.ai/api/v1';
+// Phase 5+ expansion: gateway aggregators + xAI Grok (all OpenAI-compatible).
+const EXPERIENTIAL_LABS_DEFAULT_URL = 'https://api.experientiallabs.ai/v1';
+const APINEX_DEFAULT_URL = 'https://api.apinex.bond/v1';
+const XAI_DEFAULT_URL = 'https://api.x.ai/v1';
 
 function seedEntries(): ProviderRegistryEntry[] {
   return [

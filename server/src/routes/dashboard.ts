@@ -23,6 +23,8 @@ import { getRateLimitStats } from '../middleware/rate-limiter.js';
 import { isDbAvailable, query } from '../db/client.js';
 import { config } from '../config.js';
 import { ProjectAccessError, resolveTenantScope } from '../tenancy/scope.js';
+import { ghostMode } from '../orchestration/ghost-mode.js';
+import { sidecarManager } from '../sidecars/manager.js';
 
 export const dashboardRouter = Router();
 
@@ -68,17 +70,60 @@ function formatBytes(bytes: number): string {
 
 dashboardRouter.get('/system', requireAuth, (_req, res) => {
   const uptimeMs = Date.now() - SERVER_STARTED_AT;
+  const mem = process.memoryUsage();
+  const agents = agentManager.list();
+  const agentStates = agents.map(a => (a as any).status ?? 'IDLE');
+  const ghostState = ghostMode.currentState;
+  const ghostLevel = ghostMode.currentLevel;
+  const sidecarIds = sidecarManager.list();
 
   res.json({
     server: {
       name: 'Code Siren Server',
-      version: '0.2.0-phase3',
+      version: '0.6.0-phase6',
+      nodeVersion: process.version,
+      platform: `${process.platform} ${process.arch}`,
+      pid: process.pid,
+      startedAt: SERVER_STARTED_AT,
       uptimeMs,
       uptimeHuman: formatDuration(uptimeMs),
     },
     database: {
       available: isDbAvailable(),
       mode: isDbAvailable() ? 'postgresql' : 'degraded-in-memory',
+    },
+    agents: {
+      total: agents.length,
+      idle: agentStates.filter(s => s === 'IDLE').length,
+      running: agentStates.filter(s => s === 'RUNNING').length,
+      reviewing: agentStates.filter(s => s === 'REVIEWING').length,
+      error: agentStates.filter(s => s === 'ERROR').length,
+      paused: agentStates.filter(s => s === 'PAUSED').length,
+    },
+    ghost: {
+      state: ghostState,
+      level: ghostLevel,
+    },
+    sidecars: {
+      registered: sidecarIds,
+      count: sidecarIds.length,
+    },
+    memory: {
+      rss: mem.rss,
+      rssHuman: formatBytes(mem.rss),
+      heapUsed: mem.heapUsed,
+      heapUsedHuman: formatBytes(mem.heapUsed),
+      heapTotal: mem.heapTotal,
+      heapTotalHuman: formatBytes(mem.heapTotal),
+      external: mem.external,
+      externalHuman: formatBytes(mem.external),
+    },
+    config: {
+      port: config.PORT,
+      corsOrigins: (config.CORS_ORIGINS || '').split(',').filter(Boolean),
+      nodeEnv: config.NODE_ENV,
+      ollamaHost: config.OLLAMA_HOST,
+      ollamaDefaultModel: config.OLLAMA_DEFAULT_MODEL,
     },
   });
 });

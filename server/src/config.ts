@@ -39,6 +39,11 @@ const schema = z.object({
   XIAOMI_API_KEY: z.string().optional(),           // MiMo
   LMSTUDIO_API_KEY: z.string().optional(),        // Local — usually no key
   KILOCODE_API_KEY: z.string().optional(),
+  // Phase 5+ expansion: gateway aggregators + xAI Grok
+  EXPERIENTIAL_LABS_API_KEY: z.string().optional(),  // https://api.experientiallabs.ai/v1
+  APINEX_API_KEY: z.string().optional(),              // https://api.apinex.bond/v1 (free models)
+  XAI_API_KEY: z.string().optional(),                 // https://api.x.ai/v1 (Grok)
+  FIRECRAWL_API_KEY: z.string().optional(),           // https://api.firecrawl.dev (web scrape/search)
   // Terminal: enabled in dev by default, off in production unless explicitly set.
   // Accepts "true"/"yes"/"1"/"" (case-insensitive) — "false", "0", "" are OFF.
   // Any other value (including unset) falls back to the NODE_ENV-based default:

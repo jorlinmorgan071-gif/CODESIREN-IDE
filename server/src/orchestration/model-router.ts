@@ -321,6 +321,10 @@ class ModelRouter {
           { id: 'xiaomi', apiKey: config.XIAOMI_API_KEY || '', apiUrl: 'https://api.mimo.xiaomi.com/v1', defaultModel: 'mimo-v1', envVar: 'XIAOMI_API_KEY' },
           { id: 'lmstudio', apiKey: config.LMSTUDIO_API_KEY || 'lm-studio', apiUrl: 'http://127.0.0.1:1234/v1', defaultModel: 'local-model', envVar: 'LMSTUDIO_API_KEY' },
           { id: 'kilocode', apiKey: config.KILOCODE_API_KEY || '', apiUrl: 'https://code.kilocode.ai/api/v1', defaultModel: 'kilo-default', envVar: 'KILOCODE_API_KEY' },
+          // Phase 5+ expansion: gateway aggregators + xAI Grok (all OpenAI-compatible)
+          { id: 'experientiallabs', apiKey: config.EXPERIENTIAL_LABS_API_KEY || '', apiUrl: 'https://api.experientiallabs.ai/v1', defaultModel: 'gpt-4o-mini', envVar: 'EXPERIENTIAL_LABS_API_KEY' },
+          { id: 'apinex', apiKey: config.APINEX_API_KEY || '', apiUrl: 'https://api.apinex.bond/v1', defaultModel: 'free/glm-5.3-flash', envVar: 'APINEX_API_KEY' },
+          { id: 'xai', apiKey: config.XAI_API_KEY || '', apiUrl: 'https://api.x.ai/v1', defaultModel: 'grok-4-fast', envVar: 'XAI_API_KEY' },
         ];
 
         for (const p of providers) {

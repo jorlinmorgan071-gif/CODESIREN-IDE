@@ -48,4 +48,9 @@ regexes = [
   # generic-api-key rule (these are just the uppercase identifier names).
   '''MCP_21ST_API_KEY''',
   '''UILORA_API_KEY''',
+  # Phase 5+ expansion: new provider env-var NAMES (not key values).
+  '''EXPERIENTIAL_LABS_API_KEY''',
+  '''APINEX_API_KEY''',
+  '''XAI_API_KEY''',
+  '''FIRECRAWL_API_KEY''',
 ]

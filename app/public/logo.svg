@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" width="760" height="200" role="img" aria-label="Code Siren logo">
+  <title>Code Siren</title>
+  <desc>Code Siren — an AI-powered multi-agent coding assistant. Icon mark plus wordmark.</desc>
+
+  <defs>
+    <radialGradient id="cs-bg" cx="50%" cy="42%" r="78%">
+      <stop offset="0%"  stop-color="#1B2150"/>
+      <stop offset="55%" stop-color="#0A0E27"/>
+      <stop offset="100%" stop-color="#03050F"/>
+    </radialGradient>
+
+    <radialGradient id="cs-core" cx="50%" cy="42%" r="62%">
+      <stop offset="0%"  stop-color="#FFFFFF"/>
+      <stop offset="28%" stop-color="#8AECFF"/>
+      <stop offset="62%" stop-color="#00D9FF"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </radialGradient>
+
+    <linearGradient id="cs-bracket" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"  stop-color="#22E6FF"/>
+      <stop offset="50%" stop-color="#6B8AFF"/>
+      <stop offset="100%" stop-color="#C084FC"/>
+    </linearGradient>
+
+    <linearGradient id="cs-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"  stop-color="#00D9FF"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+
+    <radialGradient id="cs-node" cx="50%" cy="50%" r="50%">
+      <stop offset="0%"  stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#22E6FF"/>
+      <stop offset="100%" stop-color="#A855F7" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Wordmark gradient: light cyan -> cyan -> blue -> violet -->
+    <linearGradient id="cs-word" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%"  stop-color="#A9F0FF"/>
+      <stop offset="32%" stop-color="#22E6FF"/>
+      <stop offset="68%" stop-color="#7C8FFF"/>
+      <stop offset="100%" stop-color="#D8B4FE"/>
+    </linearGradient>
+
+    <filter id="cs-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="cs-biggLOW" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+
+    <filter id="cs-soft" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="cs-textGlow" x="-10%" y="-40%" width="120%" height="180%">
+      <feGaussianBlur stdDeviation="2.4" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <clipPath id="cs-clip">
+      <rect width="512" height="512" rx="80"/>
+    </clipPath>
+  </defs>
+
+  <!-- Icon mark (scaled to 160x160, positioned at 20,20) -->
+  <g transform="translate(20,20) scale(0.3125)">
+    <g clip-path="url(#cs-clip)">
+      <rect width="512" height="512" fill="url(#cs-bg)"/>
+
+      <circle cx="256" cy="256" r="135" fill="#00D9FF" opacity="0.14" filter="url(#cs-biggLOW)"/>
+      <circle cx="256" cy="256" r="95"  fill="#A855F7" opacity="0.12" filter="url(#cs-biggLOW)"/>
+
+      <g fill="none" stroke="#22E6FF" stroke-width="1">
+        <circle cx="256" cy="256" r="232" opacity="0.06"/>
+        <circle cx="256" cy="256" r="196" opacity="0.09"/>
+        <circle cx="256" cy="256" r="162" opacity="0.11"/>
+      </g>
+
+      <circle cx="256" cy="256" r="202" fill="none" stroke="url(#cs-ring)" stroke-width="1.5" opacity="0.55" stroke-dasharray="1 9" stroke-linecap="round"/>
+      <circle cx="256" cy="256" r="156" fill="none" stroke="url(#cs-ring)" stroke-width="1.25" opacity="0.7"/>
+
+      <g filter="url(#cs-soft)">
+        <circle cx="256"   cy="100"   r="8" fill="url(#cs-node)"/>
+        <circle cx="256"   cy="100"   r="4" fill="#FFFFFF"/>
+        <circle cx="391.2" cy="334"   r="8" fill="url(#cs-node)"/>
+        <circle cx="391.2" cy="334"   r="4" fill="#FFFFFF"/>
+        <circle cx="120.8" cy="334"   r="8" fill="url(#cs-node)"/>
+        <circle cx="120.8" cy="334"   r="4" fill="#FFFFFF"/>
+      </g>
+
+      <g opacity="0.45" filter="url(#cs-biggLOW)">
+        <rect x="250" y="74"  width="12" height="78" rx="6" fill="url(#cs-bracket)"/>
+        <rect x="250" y="360" width="12" height="78" rx="6" fill="url(#cs-bracket)"/>
+      </g>
+
+      <g filter="url(#cs-glow)" fill="none" stroke="url(#cs-bracket)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 192 152 L 168 152 C 118 198, 118 314, 168 360 L 192 360"/>
+        <path d="M 320 152 L 344 152 C 394 198, 394 314, 344 360 L 320 360"/>
+      </g>
+
+      <path d="M 192 152 Q 256 116 320 152" fill="none" stroke="url(#cs-bracket)" stroke-width="3" stroke-linecap="round" opacity="0.55" filter="url(#cs-soft)"/>
+
+      <g filter="url(#cs-glow)">
+        <path d="M 256 194 L 309 224.5 L 309 287.5 L 256 318 L 203 287.5 L 203 224.5 Z" fill="url(#cs-core)"/>
+      </g>
+      <path d="M 256 210 L 295 232.5 L 295 279.5 L 256 302 L 217 279.5 L 217 232.5 Z" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.55"/>
+      <circle cx="242" cy="238" r="4.5" fill="#FFFFFF" opacity="0.95" filter="url(#cs-soft)"/>
+
+      <g filter="url(#cs-soft)" fill="#8AECFF">
+        <circle cx="256" cy="60"  r="4"/>
+        <circle cx="256" cy="452" r="4"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- Wordmark "Code Siren" -->
+  <g filter="url(#cs-textGlow)">
+    <text x="206" y="100"
+          dominant-baseline="central"
+          text-anchor="start"
+          font-family="-apple-system, 'Segoe UI', system-ui, sans-serif"
+          font-size="68"
+          font-weight="700"
+          letter-spacing="2"
+          fill="url(#cs-word)">Code Siren</text>
+  </g>
+</svg>

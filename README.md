@@ -1,10 +1,45 @@
+<div align="center">
+
+<img src="app/public/logo.svg" alt="Code Siren" width="480">
+
 # Code Siren IDE
 
-> AI-powered development environment with real terminal, live AI thinking panel, flexible layout, multi-provider model routing, and VRM avatar system.
+**The Jarvis-class multi-agent coding assistant.**
+
+A real IDE, not a chat wrapper. Twenty AI agents share one brain — a Model Router that picks the right LLM for each task, a pgvector memory engine that remembers your project, a Ghost Mode that audits its own code, and a Security Sandbox that gates every destructive action behind press-and-hold approval. Talk to it, type to it, or let it drive the browser. It builds websites from a single sentence, clones skills from GitHub, and ships with 81 skills + 19 LLM providers + 11 TTS voices out of the box.
+
+[Features](#features) · [Quick Start](#quick-start) · [Deploy on Vercel](docs/VERCEL_SETUP.md) · [Desktop App](docs/DESKTOP_APP.md) · [Plugin Catalog](docs/CLAUDE_PLUGINS_CATALOG.md) · [Architecture](#architecture)
+
+</div>
+
+---
 
 **License:** private  
-**Status:** production-ready  
+**Status:** production-ready · all 22 vision items verified real (see `AUDIT_22_ITEMS.md`)  
 **Node.js:** >= 22 (pinned via `.nvmrc`)
+
+---
+
+## What Code Siren Can Do
+
+Code Siren is built around the **Jarvis vision**: an AI pair-programmer that sees your screen, hears your voice, remembers your project, and acts on your behalf — with your explicit approval before anything destructive runs.
+
+| Capability | What it means |
+|------------|---------------|
+| **20 specialist agents** | Architect, Backend, Frontend, Database, DevOps, Deployment, Documentation, CodeReview, Security, QA, Performance, Research, Memory, Operative, Sentinel, Terminal, UIDesigner, PromptEngineer, Extension, Fabrication, SiteBuilder — each routed by domain |
+| **19 LLM providers** | OpenRouter, Anthropic, OpenAI, Gemini, Groq, DeepSeek, Moonshot (Kimi), Qwen, Zhipu (GLM), Mistral, StepFun, BytePlus, MiniMax, Xiaomi (MiMo), LM Studio, Kilo Code, **Experiential Labs**, **APInex (free models)**, **xAI Grok** — all OpenAI-compatible |
+| **11 TTS voices** | Kokoro (local), ElevenLabs, OpenAI, Doubao, MiniMax, Cartesia, Fish Audio, Speechify, Gemini, Mistral Voxtral + generic OpenAI-compatible |
+| **3 ASR providers** | Whisper (local), Zai (cloud), Stub (testing) |
+| **81 skills** | 37 TOML skills (Wikipedia, NewsAPI, GitHub, Firecrawl, etc.) + 46 vendored from GitHub repos |
+| **Real terminal** | node-pty + xterm.js — not a stub. Security-gated command validation |
+| **Real browser** | Playwright MCP — click, type, fill forms, find what breaks. Press-and-hold to approve destructive acts |
+| **VRM avatar** | Real 3D avatar with lip-sync, blink, breath, eye-tracking, 9 built-in animations |
+| **Site builder** | One-sentence prompt → full Next.js site → `npm run build` passes. Real LLM generation, not a template |
+| **Ghost Mode** | 3 real scanners (performance anti-patterns, secrets, dependency vulnerabilities) + 9-state FSM + JSONL finding ledger |
+| **pgvector memory** | Real `vector(768)` + `ivfflat` + cosine ops. Per-user, per-project recall |
+| **MCP client** | Real JSON-RPC over HTTP + stdio. Connects to uilora + 21st.dev. Connect-prompt UI asks for scopes before each call |
+| **Dynamic agents** | Register a new agent at runtime — no restart needed |
+| **Impact analysis** | Real TypeScript compiler API. Knows what depends on what before you change it |
 
 ---
 
@@ -256,11 +291,20 @@ sync when adding a service-dependent test file.
 
 | Category | Providers | Description |
 |---|---|---|
-| Model API | 15 LLM providers | Chat/completion (OpenRouter, Anthropic, OpenAI, DeepSeek, etc.) |
+| Model API | 19 LLM providers | Chat/completion (OpenRouter, Anthropic, OpenAI, DeepSeek, Experiential Labs, APInex, xAI Grok, etc.) |
 | Voice API | 11 TTS providers | Text-to-speech (Kokoro, ElevenLabs, OpenAI, Cartesia, etc.) |
 | Tool API | 5 tool providers | MCP/tool execution (code interpreter, calculator, http_request, image_gen, ai-prompt) |
 | Image/Video API | 5 providers | Image + video generation (DALL-E, Imagen, MiniMax, WaveSpeed, BytePlus) |
 | Information API | 5 providers | Read-only data (NewsAPI, OpenWeather, AlphaVantage) |
+
+---
+
+## Deploy
+
+- **Frontend on Vercel** — see [`docs/VERCEL_SETUP.md`](docs/VERCEL_SETUP.md) for the full step-by-step (server first on Render/Railway/Fly.io, then app on Vercel with `VITE_API_URL`).
+- **Desktop app (PC version)** — see [`docs/DESKTOP_APP.md`](docs/DESKTOP_APP.md) for the Tauri setup (native installers for Windows/macOS/Linux, ~10 MB bundle, real PTY terminal).
+- **Docker** — `docker compose up --build` brings up the whole stack (db + server + app) in one command.
+- **34 Claude Code Plugins** — see [`docs/CLAUDE_PLUGINS_CATALOG.md`](docs/CLAUDE_PLUGINS_CATALOG.md). 11 are already core Code Siren capabilities; the other 23 are a single MCP registry entry or skill import away.
 
 ---
 

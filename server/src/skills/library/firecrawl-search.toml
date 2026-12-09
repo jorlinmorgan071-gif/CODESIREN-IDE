@@ -1,0 +1,15 @@
+# Firecrawl Web Search
+# Searches the web via Firecrawl's /v1/search endpoint and returns results.
+# Requires FIRECRAWL_API_KEY env var. Returns top results with titles, URLs, and snippets.
+# Input: { "query": "best practices for React state management", "limit": 5 }
+
+name = "firecrawl-search"
+version = "0.1.0"
+description = "Search the web via Firecrawl. Input: { \"query\": \"...\", \"limit\": 5 }. Requires FIRECRAWL_API_KEY."
+author = "code-siren-phase5"
+required_capabilities = ["http_request"]
+
+[[steps]]
+tool_name = "http_request"
+arguments_template = '{"url": "https://api.firecrawl.dev/v1/search", "method": "POST", "headers": {"Authorization": "Bearer {{FIRECRAWL_API_KEY}}", "Content-Type": "application/json"}, "body": {"query": "{{query}}", "limit": {{limit}}, "scrapeOptions": {"formats": ["markdown"]}}}'
+output_key = "search_results"

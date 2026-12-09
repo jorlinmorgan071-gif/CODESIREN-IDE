@@ -1,0 +1,15 @@
+# Firecrawl Web Scrape
+# Scrapes a single URL into clean markdown using Firecrawl's /v1/scrape endpoint.
+# Requires FIRECRAWL_API_KEY env var. Returns markdown content for agent consumption.
+# Input: { "url": "https://example.com" } → returns { "markdown": "...", "metadata": {...} }
+
+name = "firecrawl-scrape"
+version = "0.1.0"
+description = "Scrape a single web page into clean markdown via Firecrawl. Input: { \"url\": \"https://example.com\" }. Requires FIRECRAWL_API_KEY."
+author = "code-siren-phase5"
+required_capabilities = ["http_request"]
+
+[[steps]]
+tool_name = "http_request"
+arguments_template = '{"url": "https://api.firecrawl.dev/v1/scrape", "method": "POST", "headers": {"Authorization": "Bearer {{FIRECRAWL_API_KEY}}", "Content-Type": "application/json"}, "body": {"url": "{{url}}", "formats": ["markdown"]}}'
+output_key = "scrape_result"
