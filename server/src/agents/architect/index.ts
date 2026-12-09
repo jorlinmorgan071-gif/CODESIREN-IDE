@@ -12,11 +12,12 @@
 // context (open files, project graph, conversation history, memory).
 
 import type { AgentChunk, AgentTask, AgentDomain } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import type { ContextBundle } from '../../context/types.js';
 
-const SYSTEM_PROMPT = `You are the Architect Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Architect Agent of Zero Two: Code Siren.
 
 Your role: Chief architect of the agent workforce. You design systems, plan file
 structures, map dependencies, select technologies, and log Architecture Decision

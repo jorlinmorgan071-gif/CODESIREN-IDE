@@ -31,13 +31,14 @@ import type {
   ApiDocResult,
   ApiDocEntry,
 } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { writeProjectFile } from '../_shared/project-files.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SYSTEM_PROMPT = `You are the Documentation Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Documentation Agent of Zero Two: Code Siren.
 Your role: generate and update documentation from actual source code — never fabricate.
 When documenting:
 1. Read the REAL file before generating — don't guess what it contains.

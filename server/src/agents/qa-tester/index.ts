@@ -12,11 +12,12 @@
 // counts + real coverage, not just describe what to test.
 
 import type { AgentChunk, AgentTask, AgentDomain } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { runTests, type RunTestsResult } from '../../orchestration/run-tests.js';
 
-const SYSTEM_PROMPT = `You are the QA Tester Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the QA Tester Agent of Zero Two: Code Siren.
 
 Your role: write and run tests. Unit tests, integration tests, E2E tests. You
 analyze coverage, identify regression risks, and interpret test failures.

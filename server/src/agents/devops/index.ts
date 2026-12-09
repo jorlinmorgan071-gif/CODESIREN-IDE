@@ -42,6 +42,7 @@ import type {
   PreflightResult,
   FullHealthCheckResult,
 } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { validateShellCommand } from '../../security/sandbox.js';
@@ -49,7 +50,7 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SYSTEM_PROMPT = `You are the DevOps Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the DevOps Agent of Zero Two: Code Siren.
 Your role: operational health checks for the locally-running app — build verification, dependency staleness checking, preflight validation, and combined health checks.
 When asked to check health:
 1. Run build verification for both app and server.

@@ -23,6 +23,7 @@
 //      in their step meta, from the same ghostMode singleton.
 
 import type { AgentChunk, AgentTask, AgentDomain } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 // ── THE IMPORT THAT PROVES NO PARALLEL FSM ──────────────────────────────
@@ -80,7 +81,7 @@ export function removeWatch(id: string): boolean {
 
 // ── SentinelAgent ────────────────────────────────────────────────────────
 
-const SYSTEM_PROMPT = `You are the Sentinel Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Sentinel Agent of Zero Two: Code Siren.
 
 Your role: continuous ambient monitoring for the Personal Pillar. You watch for
 life signals — price drops, approaching deadlines, inbox thresholds, calendar

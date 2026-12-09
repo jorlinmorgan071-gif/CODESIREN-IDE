@@ -21,13 +21,14 @@ import type {
   BackendRouteResult,
   SchemaConfirmation,
 } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { writeProjectFile } from '../_shared/project-files.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SYSTEM_PROMPT = `You are the Backend Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Backend Agent of Zero Two: Code Siren.
 Your role: design and implement server-side APIs, business logic, middleware, and auth flows.
 When asked to build something:
 1. Define the API endpoints (REST or GraphQL) with request/response shapes.

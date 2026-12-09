@@ -1,5 +1,6 @@
 // Code Review Agent — Quality scoring, anti-pattern detection, review of all AI output
 import type { AgentChunk, AgentTask, AgentDomain, ReviewResult } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { modelRouter } from '../../orchestration/model-router.js';
@@ -10,7 +11,7 @@ import { parseReviewResponse } from '../_shared/review-parse.js';
 // Section 0, entropy at write-time is high-false-positive risk, deferred).
 import { KNOWN_PATTERNS } from '../../security/secret-patterns.js';
 
-const SYSTEM_PROMPT = `You are the Code Review Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Code Review Agent of Zero Two: Code Siren.
 Your role: quality scoring, anti-pattern detection, and reviewing all AI-generated code before it's committed.
 When reviewing code:
 1. Score the code on a 0-100 scale (readability, correctness, performance, security, maintainability).

@@ -11,6 +11,7 @@
 // /api/skills routes call its helper methods directly.
 
 import type { AgentChunk, AgentTask, AgentDomain } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import {
   loadSkill,
@@ -45,7 +46,7 @@ export interface ExtensionActionResult {
   discoveryTraceId?: string;
 }
 
-const SYSTEM_PROMPT = `You are the Skills Vault Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Skills Vault Agent of Zero Two: Code Siren.
 
 Your role: manage the Skills Vault. You install, list, invoke, and discover
 skills. Skills are tool sequences that other agents can invoke — they are not

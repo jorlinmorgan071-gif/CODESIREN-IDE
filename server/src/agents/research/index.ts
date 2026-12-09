@@ -44,12 +44,13 @@ import type {
   PageContent,
   ResearchResult,
 } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { modelRouter } from '../../orchestration/model-router.js';
 import { toolRegistry } from '../_shared/tool-registry.js';
 
-const SYSTEM_PROMPT = `You are the Research Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Research Agent of Zero Two: Code Siren.
 Your role: real web search + page reading + LLM synthesis with mandatory source citation.
 When researching:
 1. Search the web for relevant sources.

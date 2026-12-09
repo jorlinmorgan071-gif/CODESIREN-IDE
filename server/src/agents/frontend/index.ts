@@ -9,12 +9,13 @@
 // The Frontend Agent opts in: acceptsSkills = true.
 
 import type { AgentChunk, AgentTask, AgentDomain } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { executeSkill, getSkill } from '../../skills/executor.js';
 import type { SkillRef } from '../../skills/manifest.js';
 
-const SYSTEM_PROMPT = `You are the Frontend Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Frontend Agent of Zero Two: Code Siren.
 
 Your role: build UI components. React/Vue/Svelte, CSS animations, responsive
 layouts, design tokens. You write the actual frontend code, not just plans.

@@ -15,13 +15,14 @@
 // (spawned and owned by the Node server — see sidecars/manager.ts).
 
 import { modelRouter } from '../../orchestration/model-router.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { sidecarManager, ensureBuild123dSidecar, STL_OUTPUT_DIR } from '../../sidecars/manager.js';
 import { addStep, addToolResult, setOutcome } from '../../observability/traces.js';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { v4 as uuid } from 'uuid';
 
-const SYSTEM_PROMPT = `You are a Python-based 3D CAD engineer using the build123d library.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are a Python-based 3D CAD engineer using the build123d library.
 
 Your job: write a Python script that generates a 3D model based on the user's
 request, then exports it to STL.

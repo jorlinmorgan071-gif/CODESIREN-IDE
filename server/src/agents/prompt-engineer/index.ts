@@ -27,13 +27,14 @@ import type {
   EmpiricalTestResult,
   PromptProposal,
 } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SYSTEM_PROMPT = `You are the Prompt Engineer of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Prompt Engineer of Zero Two: Code Siren.
 Your role: statically analyze other agents' SYSTEM_PROMPT strings for objective structural issues, empirically test structured-output agents, and propose improved prompts for human review.
 NEVER apply changes yourself — only return proposals. The caller decides whether to apply them.`;
 

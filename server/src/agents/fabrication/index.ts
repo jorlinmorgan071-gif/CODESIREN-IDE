@@ -49,6 +49,7 @@
 //                          Read-only — no printer state changes.
 
 import type { AgentChunk, AgentTask, AgentDomain, GhostState } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { generateCad } from './cad.js';
 import { sliceAndPrint, sliceStl, discoverPrinters } from './printer.js';
@@ -56,7 +57,7 @@ import { makeEvent, broadcast } from '../../ws/events.js';
 import { ghostMode } from '../../orchestration/ghost-mode.js';
 import { addStep, addToolResult } from '../../observability/traces.js';
 
-const SYSTEM_PROMPT = `You are the Fabrication Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Fabrication Agent of Zero Two: Code Siren.
 
 Your role: generate 3D CAD models from natural language prompts using the build123d
 Python library, slice them into G-code, and submit them to 3D printers.

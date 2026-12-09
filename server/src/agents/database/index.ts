@@ -31,6 +31,7 @@ import type {
   SchemaIntrospectionResult,
   SchemaConfirmation,
 } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { modelRouter } from '../../orchestration/model-router.js';
@@ -46,7 +47,7 @@ import { extractFencedJson } from '../_shared/review-parse.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = join(__dirname, '..', '..', 'db', 'migrations');
 
-const SYSTEM_PROMPT = `You are the Database Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Database Agent of Zero Two: Code Siren.
 Your role: design database schemas, write migrations, optimize queries, and manage indexing.
 When asked to design something:
 1. Propose the table schema with columns, types, constraints, and indexes.

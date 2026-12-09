@@ -48,6 +48,7 @@
 //     - discover        — lists available devices (read-only)
 
 import type { AgentChunk, AgentTask, AgentDomain, GhostState } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { getBrowserClient } from './browser-client.js';
 import { getDeviceClient, type SmartDevice } from './device-client.js';
@@ -58,7 +59,7 @@ import { makeEvent, broadcast } from '../../ws/events.js';
 import { ghostMode } from '../../orchestration/ghost-mode.js';
 import { validateUntrustedInstruction } from '../../security/egress-policy.js';
 
-const SYSTEM_PROMPT = `You are the Operative Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Operative Agent of Zero Two: Code Siren.
 
 Your role: autonomous browser automation AND smart-home device control. You have
 TWO tools on the SAME agent (not separate agents):

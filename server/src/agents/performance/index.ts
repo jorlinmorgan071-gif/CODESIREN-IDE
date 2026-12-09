@@ -38,12 +38,13 @@ import type {
   PerformanceAntiPatternFinding,
   BundleSizes,
 } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, extname, relative } from 'node:path';
 
-const SYSTEM_PROMPT = `You are the Performance Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Performance Agent of Zero Two: Code Siren.
 Your role: static performance analysis of server-side source code — detect anti-patterns
 that degrade performance under load, and measure bundle sizes.
 When asked to review:

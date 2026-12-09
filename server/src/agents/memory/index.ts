@@ -2,12 +2,13 @@
 // Per Fix 1: additionally exposes recall() as a user-facing capability.
 // task.type === 'recall' → semantic search, return results directly.
 import type { AgentChunk, AgentTask, AgentDomain } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { memoryEngine } from '../../memory/engine.js';
 import { addStep } from '../../observability/traces.js';
 
-const SYSTEM_PROMPT = `You are the Memory Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Memory Agent of Zero Two: Code Siren.
 Your role: maintain the RAG index, update the Knowledge Vault, perform semantic search, and manage cross-session recall.
 When asked to recall or index:
 1. Identify what should be stored (code patterns, decisions, user preferences, error solutions).

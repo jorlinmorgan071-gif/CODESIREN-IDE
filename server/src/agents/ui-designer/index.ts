@@ -30,13 +30,14 @@ import type {
   UIConventionFinding,
   UIGenerateResult,
 } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { writeProjectFile } from '../_shared/project-files.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SYSTEM_PROMPT = `You are the UI Designer Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the UI Designer Agent of Zero Two: Code Siren.
 Your role: generate React components matching the confirmed codebase conventions and review components for design-token/accessibility/convention compliance.
 When generating:
 1. Function components, typed interface props, @/ alias imports.

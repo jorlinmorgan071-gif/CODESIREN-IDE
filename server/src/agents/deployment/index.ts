@@ -5,6 +5,7 @@
 // with incremental state persistence. If the process dies mid-execution, the
 // state file on disk reflects exactly how much text was generated.
 import type { AgentChunk, AgentTask, AgentDomain } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import {
@@ -17,7 +18,7 @@ import {
   getResumptionPoint,
 } from '../../orchestration/task-state.js';
 
-const SYSTEM_PROMPT = `You are the Deployment Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Deployment Agent of Zero Two: Code Siren.
 Your role: platform-specific configuration, environment setup, release preparation, and rollout monitoring.
 When deploying:
 1. Identify the target platform (Vercel, Netlify, Railway, Docker, AWS, GCP, Azure).

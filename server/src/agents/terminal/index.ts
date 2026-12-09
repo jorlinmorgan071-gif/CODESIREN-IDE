@@ -16,13 +16,14 @@
 //      writeProjectFile when Code Review Agent isn't registered)
 
 import type { AgentChunk, AgentTask, AgentDomain, GhostState } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { validateShellCommand } from '../../security/sandbox.js';
 import { ghostMode } from '../../orchestration/ghost-mode.js';
 import { addStep, addToolResult } from '../../observability/traces.js';
 
-const SYSTEM_PROMPT = `You are the Terminal Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Terminal Agent of Zero Two: Code Siren.
 Your role: propose shell commands, interpret output, generate automation scripts, and debug errors.
 When given a task:
 1. Propose the exact command(s) to run.

@@ -18,6 +18,7 @@
 // but NOT escalated to Ghost Mode.
 
 import type { AgentChunk, AgentTask, AgentDomain, SecurityReviewResult, DependencyFinding, AuthFinding, ExposureFinding } from '../../types.js';
+import { UNIFIED_PERSONA } from '../../orchestrator/persona.js';
 import { IAgent } from '../base-agent.js';
 import { dispatchStrategy } from '../../orchestration/strategies/dispatcher.js';
 import { modelRouter } from '../../orchestration/model-router.js';
@@ -29,7 +30,7 @@ import { extractFencedJson } from '../_shared/review-parse.js';
 // Phase A Section 4: shared secret scanner — on-demand method on SecurityAgent
 import { scanCodebaseForSecrets, type SecretFinding } from '../../security/secret-patterns.js';
 
-const SYSTEM_PROMPT = `You are the Security Agent of Zero Two: Code Siren.
+const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Security Agent of Zero Two: Code Siren.
 Your role: identify vulnerabilities, audit dependencies, prevent injection attacks, and detect secrets.
 When reviewing code:
 1. Check for OWASP Top 10 vulnerabilities (injection, broken auth, XSS, SSRF, etc.).
