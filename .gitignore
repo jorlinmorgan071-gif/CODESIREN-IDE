@@ -148,3 +148,7 @@ extracted/
 
 # Extra skill files not part of the server Skills Vault
 server/src/skills/library/numbers-api.toml
+
+# Phase 4: MCP connection store + local data
+.data/
+server/.data/

@@ -16,6 +16,7 @@ import { authRouter } from './auth/routes.js';
 import { agentsRouter } from './routes/agents.js';
 import { healthRouter } from './routes/health.js';
 import { tracesRouter } from './routes/traces.js';
+import { mcpRouter } from './routes/mcp.js';
 import { skillsRouter } from './routes/skills.js';
 import { fabricationRouter } from './routes/fabrication.js';
 import { sandboxRouter } from './routes/sandbox.js';
@@ -199,6 +200,7 @@ async function main() {
   app.use('/api/models', modelsRouter);
   app.use('/api/providers', providersRouter); // backward compat — old clients
   app.use('/api/hub', providersRouter);        // Phase 3 — new canonical path
+  app.use('/api/mcp', mcpRouter);              // Phase 4 (item 12) — MCP client
   app.use('/api/project-files', projectFilesRouter);
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/system', systemHealthRouter);
