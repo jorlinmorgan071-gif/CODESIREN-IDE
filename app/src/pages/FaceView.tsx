@@ -13,6 +13,7 @@
 
 
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense, lazy } from 'react';
+import { WakeWordDetector } from '../lib/wake-word-detector';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { ChevronDown, User, Check, Upload, Trash2, Pencil, AlertTriangle, PanelRightOpen } from 'lucide-react';
@@ -156,6 +157,27 @@ export default function FaceView() {
   const handleEnd = useCallback(async () => {
     await endVoiceSession();
   }, [endVoiceSession]);
+
+  // Phase 2 (item 21): wake-word detector — listens for "hey code siren" /
+  // "hey siren" + activates the voice session when heard. Browser-native
+  // (SpeechRecognition), offline. Only runs while the voice session is INACTIVE
+  // (avoids a mic conflict with getUserMedia); restarts when the session ends.
+  // On unsupported browsers it's a no-op — the mic button (handleStart) is the
+  // fallback.
+  useEffect(() => {
+    if (!WakeWordDetector.isSupported() || isActive) return;
+    const detector = new WakeWordDetector({
+      onWakeWord: async () => {
+        try {
+          await startVoiceSession();
+        } catch {
+          // wake-word activation failed — the user can retry via the mic button
+        }
+      },
+    });
+    detector.start();
+    return () => detector.stop();
+  }, [isActive, startVoiceSession]);
 
   // ── Toggle mute ───────────────────────────────────────────────────────
   const handleMute = useCallback(async () => {
