@@ -24,6 +24,11 @@ export interface Tool {
   name: string;
   description: string;
   execute(args: Record<string, unknown>): Promise<ToolResult>;
+  /** Phase 4 (item 17): if true, invoking this tool requires user approval
+   * (Ghost Mode) before execution — e.g. messaging tools whose output is a
+   * precursor to a destructive (send/post) action. Optional; defaults to
+   * false (read-only / safe tools). */
+  requiresApproval?: boolean;
 }
 
 /**
@@ -517,3 +522,44 @@ function clampInt(n: number, lo: number, hi: number): number {
   if (!Number.isFinite(n)) return lo;
   return Math.min(Math.max(Math.round(n), lo), hi);
 }
+
+// ── compose-draft tool (Phase 4, item 17) ────────────────────────────────
+// A social/messaging tool that composes a message draft for review. Does NOT
+// send — returns a draft. Marked requiresApproval:true so the Operative Agent
+// gates it through Ghost Mode / ApprovalDialog before the user can act on it
+// (the draft is a precursor to a destructive send/post). Acceptance criterion
+// 6: "at least one social or messaging tool (compose-draft) is gated by approval."
+toolRegistry.register({
+  name: 'compose-draft',
+  description: 'Compose a message draft for a social or messaging platform (does NOT send — returns a draft for review). Args: { "platform": "twitter"|"email"|"sms", "message": "...", "tone"?: "professional"|"casual"|"friendly" }. Requires approval — the draft is a precursor to a destructive send/post.',
+  requiresApproval: true,
+  async execute(args) {
+    const platform = String(args.platform ?? '').trim().toLowerCase();
+    const message = String(args.message ?? '').trim();
+    const tone = String(args.tone ?? 'professional').trim().toLowerCase();
+    if (!platform || !message) {
+      return { name: 'compose-draft', content: 'Missing "platform" or "message" arg', success: false };
+    }
+    let draft: string;
+    if (platform === 'twitter' || platform === 'x') {
+      const text = message.slice(0, 280);
+      draft = `[Twitter draft — tone: ${tone}]\n${text}\n(${text.length}/280 chars)`;
+    } else if (platform === 'email') {
+      const firstLine = message.split('\n')[0];
+      const subject = firstLine.slice(0, 78);
+      const body = message.includes('\n') ? message.split('\n').slice(1).join('\n').trim() : message;
+      draft = `[Email draft — tone: ${tone}]\nSubject: ${subject}\n\n${body}`;
+    } else if (platform === 'sms') {
+      const text = message.slice(0, 160);
+      draft = `[SMS draft — tone: ${tone}]\n${text}\n(${text.length}/160 chars)`;
+    } else {
+      draft = `[${platform} draft — tone: ${tone}]\n${message}`;
+    }
+    return {
+      name: 'compose-draft',
+      content: draft,
+      success: true,
+      meta: { platform, tone, requiresApproval: true, chars: draft.length },
+    };
+  },
+});
