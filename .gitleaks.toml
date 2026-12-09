@@ -41,4 +41,11 @@ regexes = [
   '''test-secret-at-least-32-chars-long''',
   # Test-only JWT secret variant used in some agent tests.
   '''test-secret-32-chars-minimum-padding''',
+  # MCP server env-var NAMES (not key values) — declared in
+  # server/src/mcp/registry.ts as the env var each server reads its key from at
+  # runtime. Allowlisting the NAME does NOT suppress real key values: a
+  # committed 21st_sk_... or sk-uilora-... value would still be flagged by the
+  # generic-api-key rule (these are just the uppercase identifier names).
+  '''MCP_21ST_API_KEY''',
+  '''UILORA_API_KEY''',
 ]
