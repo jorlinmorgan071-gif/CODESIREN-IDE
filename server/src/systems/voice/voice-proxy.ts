@@ -91,6 +91,23 @@ export function buildCodePrompt(
   return `Write code${langNote}: ${p.description}`;
 }
 
+/**
+ * Phase 2 (item 5): apply the user's edited description to the intent params
+ * before execution (transcript edit-before-run). Only overrides when the
+ * intent carries a `description` string (write-route/migration/component/
+ * write-test/refactor/code). terminal has `command` (no description) — left
+ * unchanged. Pure + exported for unit testing.
+ */
+export function withEditedDescription<T extends { description?: string }>(
+  params: T,
+  editedDescription?: string,
+): T {
+  if (editedDescription && typeof params.description === 'string') {
+    return { ...params, description: editedDescription };
+  }
+  return params;
+}
+
 // ── Greeting Pool ────────────────────────────────────────────────────────
 // Phase B: Hands-Free — rotating greeting pool with time-context tags.
 // 7 variants: 2 warm, 2 cheeky, 3 sassy. Some are time-restricted (only
@@ -724,7 +741,7 @@ class VoiceProxy {
    * Confirm the pending write — dispatches to BackendAgent.generateRoute().
    * Called when the user says "yes" / clicks Confirm in the UI.
    */
-  async confirmWrite(sessionId: string, confirmId: string): Promise<void> {
+  async confirmWrite(sessionId: string, confirmId: string, editedDescription?: string): Promise<void> {
     const session = this.sessions.get(sessionId);
     if (!session) {
       logger.warn(`[voice-proxy] confirmWrite: session ${sessionId} not found`);
@@ -751,7 +768,12 @@ class VoiceProxy {
     }));
 
     const intentType = pending.intent.type;
-    const params = pending.intent.params!;
+    let params = pending.intent.params!;
+    // Phase 2 (item 5): apply the user's edited description before execution.
+    if (editedDescription !== undefined) {
+      params = withEditedDescription(params, editedDescription);
+      logger.info(`[voice-proxy] confirmWrite: applied edited description for ${intentType}`);
+    }
     logger.info(`[voice-proxy] confirmWrite: dispatching intent type=${intentType}`);
 
     // Dispatch to the appropriate agent's structured method based on intent type.

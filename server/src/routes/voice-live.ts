@@ -126,7 +126,7 @@ voiceLiveRouter.get('/live/:id/status', requireAuth, (req, res) => {
 
 voiceLiveRouter.post('/live/:id/confirm-write', requireAuth, async (req, res) => {
   const { id } = req.params;
-  const { confirmId } = req.body ?? {};
+  const { confirmId, editedDescription } = req.body ?? {};
   const session = voiceProxy.getSession(id);
 
   if (!session) {
@@ -143,7 +143,7 @@ voiceLiveRouter.post('/live/:id/confirm-write', requireAuth, async (req, res) =>
   }
 
   // confirmWrite is async — it dispatches to BackendAgent.generateRoute()
-  await voiceProxy.confirmWrite(id, confirmId);
+  await voiceProxy.confirmWrite(id, confirmId, typeof editedDescription === 'string' ? editedDescription.slice(0, 1000) : undefined);
   res.json({ confirmed: true, id, confirmId });
 });
 

@@ -131,10 +131,14 @@ export default function FaceView() {
   const [pendingWrite, setPendingWrite] = useState<{
     confirmId: string;
     proposedAction: string;
-    intentType: 'write-route' | 'write-migration' | 'write-component';
+    intentType: 'write-route' | 'write-migration' | 'write-component' | 'write-test' | 'refactor' | 'terminal' | 'code';
     params: Record<string, unknown>;
     confidence: number;
   } | null>(null);
+  // Phase 2 (item 5): the user can edit the action's description before
+  // confirming (transcript edit-before-run). Seeded from the intent's
+  // description when a new pendingWrite arrives.
+  const [editedDescription, setEditedDescription] = useState('');
   const [writeResult, setWriteResult] = useState<{
     success: boolean;
     filePath: string | null;
@@ -468,7 +472,7 @@ export default function FaceView() {
       const payload = evt.payload as {
         confirmId: string;
         proposedAction: string;
-        intentType: 'write-route' | 'write-migration' | 'write-component';
+        intentType: 'write-route' | 'write-migration' | 'write-component' | 'write-test' | 'refactor' | 'terminal' | 'code';
         params: Record<string, unknown>;
         confidence: number;
       };
@@ -479,6 +483,8 @@ export default function FaceView() {
         params: payload.params,
         confidence: payload.confidence,
       });
+      // Phase 2 (item 5): seed the editable description with the intent's description.
+      setEditedDescription(payload.params.description ? String(payload.params.description) : '');
       setWriteResult(null);
     });
 
@@ -993,7 +999,7 @@ export default function FaceView() {
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4" style={{ color: 'var(--siren-red)' }} />
                 <span className="text-[13px] font-semibold" style={{ color: 'var(--bright-silver)' }}>
-                  Confirm {pendingWrite.intentType === 'write-route' ? 'Route Write' : pendingWrite.intentType === 'write-migration' ? 'Migration Write' : 'Component Write'}
+                  Confirm {pendingWrite.intentType === 'write-route' ? 'Route Write' : pendingWrite.intentType === 'write-migration' ? 'Migration Write' : pendingWrite.intentType === 'write-component' ? 'Component Write' : pendingWrite.intentType === 'write-test' ? 'Test Write' : pendingWrite.intentType === 'refactor' ? 'Refactor' : pendingWrite.intentType === 'terminal' ? 'Terminal Command' : 'Code Gen'}
                 </span>
                 <span className="text-[10px] ml-auto" style={{ color: 'var(--muted-silver)' }}>
                   {Math.round(pendingWrite.confidence * 100)}% confidence
@@ -1007,11 +1013,19 @@ export default function FaceView() {
               <div className="text-[11px] p-2 rounded" style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}>
                 <span style={{ color: 'var(--muted-silver)' }}>Type: </span>
                 <span style={{ color: 'var(--bright-silver)' }}>{pendingWrite.intentType}</span>
-                {pendingWrite.params.description ? (
-                  <>
-                    <span style={{ color: 'var(--muted-silver)' }}> · Description: </span>
-                    <span style={{ color: 'var(--bright-silver)' }}>{String(pendingWrite.params.description)}</span>
-                  </>
+                {pendingWrite.params.description != null ? (
+                  <div className="mt-1">
+                    <label className="block mb-1" style={{ color: 'var(--muted-silver)' }}>
+                      Description (editable before run):
+                    </label>
+                    <textarea
+                      className="w-full p-1 rounded text-[11px]"
+                      style={{ backgroundColor: 'rgba(255,255,255,0.05)', color: 'var(--bright-silver)', border: '1px solid rgba(255,255,255,0.1)' }}
+                      value={editedDescription}
+                      onChange={(e) => setEditedDescription(e.target.value)}
+                      rows={2}
+                    />
+                  </div>
                 ) : null}
               </div>
 
@@ -1028,7 +1042,7 @@ export default function FaceView() {
                     await fetch(`${API_BASE}/voice/live/${sid}/confirm-write`, {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                      body: JSON.stringify({ confirmId: pendingWrite.confirmId }),
+                      body: JSON.stringify({ confirmId: pendingWrite.confirmId, editedDescription: editedDescription || undefined }),
                     });
                   }}
                   className="flex-1 px-3 py-2 rounded-lg text-[12px] font-medium transition-all"
