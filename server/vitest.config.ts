@@ -17,11 +17,16 @@ export default defineConfig({
       reporter: ['text', 'json', 'html'],
       include: ['src/**/*.ts'],
       exclude: ['src/db/migrations/**', 'src/types.ts', 'scripts/**'],
+      // Phase 5 (item 3): coverage gate — a regression floor set just below the
+      // current coverage (47.22% lines / 46.35% stmts / 42.25% branches / 50.33%
+      // functions, measured on 1316 tests). The floor prevents coverage from
+      // dropping; the P5 target is 60% (6/10) — raise these thresholds as
+      // coverage grows. Run: npm run test:coverage
       thresholds: {
-        statements: 10,
-        functions: 10,
-        branches: 10,
-        lines: 10,
+        statements: 42,
+        functions: 46,
+        branches: 38,
+        lines: 43,
       },
     },
     testTimeout: 30000,

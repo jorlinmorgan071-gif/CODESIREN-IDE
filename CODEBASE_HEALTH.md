@@ -15,7 +15,7 @@
 | **Interface boundaries** | 9/10 | 5 deployment-time swap interfaces (PrinterClient, BrowserClient, DeviceClient, VoiceClient, Sandbox). All use get/set pattern. |
 | **Governance** | 9/10 | Ghost Mode FSM shared by Sentinel + Terminal. Code Review gate on file writes. Security Sandbox proven catching real violations. |
 | **Observability** | 8/10 | Every agent run traced in runs.jsonl with structured steps. API endpoints for inspection. Missing: real-time metrics, cost tracking. |
-| **Test coverage** | 3/10 | 1 test file (e2e-architect.ts) for 68 server source files. No unit tests, no integration tests, no CI. |
+| **Test coverage** | 6/10 | 1316 unit/integration tests across 114 files; 47.22% line coverage (vitest v8). Coverage gate in vitest.config.ts (floor: 43% lines, target: 60% by P5). CI runs tsc + lint + test + build green on every push. |
 | **Type safety** | 9/10 | Zero type errors on both server and app. Strict mode enabled. |
 | **Error handling** | 7/10 | Agents catch and yield error chunks. Missing: global error boundary on server, structured error codes on all routes. |
 | **Documentation** | 6/10 | Inline comments are good. Missing: API reference, contributor guide, deployment guide. |

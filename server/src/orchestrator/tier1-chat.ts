@@ -5,17 +5,15 @@
 // a real AgentTask that enters the authoritative agent lifecycle:
 //   Chat → AgentManager → Agent → Strategy → Model → Result → Chat
 //
-// The previous direct OpenRouter bypass (streamTier1Chat) is preserved as
-// a deprecated fallback but is no longer called from the /chat route.
+// Phase 5: the deprecated streamTier1Chat OpenRouter bypass was removed —
+// the /chat route uses runChatViaAgentManager exclusively.
 //
 // Session history (conversation context) is preserved via the existing
 // in-memory sessionHistories Map. History is passed to the agent via
 // task.context.recentMessages and embedded in the task description so
 // the single-shot strategy can include it in the model call.
 
-import { config } from '../config.js';
 import { makeEvent, broadcast } from '../ws/events.js';
-import { getOrchestratorSettings } from './settings.js';
 import type { OrchestratorMessage } from './engine.js';
 import { agentManager } from '../orchestration/agent-manager.js';
 import type { AgentTask, TaskPriority, TaskType } from '../types.js';
@@ -76,147 +74,11 @@ export function clearSessionHistory(sessionId: string, scope?: TenantScope): voi
 
 // ── Stream a Tier 1 chat completion ──────────────────────────────────────
 
-const TIER1_SYSTEM_PROMPT = `You are the Code Siren assistant — a helpful, concise programming companion.
-You handle casual questions, code explanations, exploration, and brainstorming.
-You are NOT an agent. You do not write files. You do not run commands.
-If the user wants something built, suggest they press "Start Project" to invoke the orchestrator.
-Keep responses focused and clear. Use markdown formatting when it helps readability.`;
-
-export async function streamTier1Chat(
-  sessionId: string,
-  userMessage: string,
-  taskId: string,
-  scope: TenantScope,
-): Promise<void> {
-  const settings = getOrchestratorSettings();
-  const model = settings.tier1Model;
-
-  if (!config.OPENROUTER_API_KEY) {
-    // No OpenRouter key — emit a helpful stub response so the user sees
-    // something rather than a silent failure.
-    const stubText = `[Tier 1] I'd love to chat, but OPENROUTER_API_KEY is not set on the server.\n\nTo enable Tier 1 chat, set OPENROUTER_API_KEY in server/.env. Until then, you can still use the Agent Relay system by pressing "Start Project".`;
-    broadcast(makeEvent('orchestrator:chunk' as any, {
-      taskId, sessionId, type: 'text', content: stubText,
-    }, scope));
-    broadcast(makeEvent('orchestrator:complete' as any, { taskId, sessionId }, scope));
-    return;
-  }
-
-  // Append user message to history
-  appendSessionMessage(sessionId, { role: 'user', content: userMessage }, scope);
-
-  const history = getSessionHistory(sessionId, scope);
-  const messages: OrchestratorMessage[] = [
-    { role: 'system', content: TIER1_SYSTEM_PROMPT },
-    ...history,
-  ];
-
-  const body = {
-    model,
-    messages,
-    temperature: 0.7,
-    max_tokens: 8192,
-    stream: true,
-  };
-
-  console.log(`[orchestrator:tier1] streaming chat via ${model} (session ${sessionId})`);
-
-  // Broadcast thinking events so the UI can show the AI's process in real-time.
-  // This mirrors the reference UX: "Thought Process → Analyzing input →
-  // Retrieving context → Generating response" with a live spinner.
-  broadcast(makeEvent('agent:thinking' as any, {
-    taskId, sessionId,
-    phase: 'analyzing',
-    message: 'Analyzing your message',
-    ts: Date.now(),
-  }, scope));
-
-  try {
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${config.OPENROUTER_API_KEY}`,
-        'HTTP-Referer': 'https://code-siren.local',
-        'X-Title': 'Code Siren Tier 1',
-      },
-      body: JSON.stringify(body),
-    });
-
-    if (!res.ok || !res.body) {
-      const errText = await res.text();
-      broadcast(makeEvent('orchestrator:error' as any, {
-        taskId, sessionId,
-        error: `Tier 1 chat failed: ${res.status} ${errText.slice(0, 200)}`,
-      }, scope));
-      return;
-    }
-
-    // Broadcast: context retrieved, now generating
-    broadcast(makeEvent('agent:thinking' as any, {
-      taskId, sessionId,
-      phase: 'generating',
-      message: 'Generating response',
-      ts: Date.now(),
-    }, scope));
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let fullResponse = '';
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith('data:')) continue;
-        const data = trimmed.slice(5).trim();
-        if (data === '[DONE]') {
-          // Append the assistant response to history for future turns
-          appendSessionMessage(sessionId, { role: 'assistant', content: fullResponse }, scope);
-          // Broadcast thinking complete so the UI can fade out the panel
-          broadcast(makeEvent('agent:thinking' as any, {
-            taskId, sessionId,
-            phase: 'complete',
-            message: 'Response ready',
-            ts: Date.now(),
-          }, scope));
-          broadcast(makeEvent('orchestrator:complete' as any, { taskId, sessionId }, scope));
-          return;
-        }
-        try {
-          const json = JSON.parse(data);
-          const delta = json.choices?.[0]?.delta?.content ?? '';
-          if (delta) {
-            fullResponse += delta;
-            broadcast(makeEvent('orchestrator:chunk' as any, {
-              taskId, sessionId, type: 'text', content: delta,
-            }, scope));
-          }
-        } catch {
-          // skip malformed SSE line
-        }
-      }
-    }
-
-    // Stream ended without [DONE] — emit complete anyway
-    if (fullResponse) {
-      appendSessionMessage(sessionId, { role: 'assistant', content: fullResponse }, scope);
-    }
-    broadcast(makeEvent('orchestrator:complete' as any, { taskId, sessionId }, scope));
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    broadcast(makeEvent('orchestrator:error' as any, { taskId, sessionId, error: msg }, scope));
-  }
-}
 
 // ── Authoritative chat task lifecycle (Phase 1) ──────────────────────────
 //
-// This function replaces streamTier1Chat as the /chat route handler.
+// The /chat route handler — creates a real AgentTask dispatched through
+// AgentManager.executeAndWait() (the authoritative agent task lifecycle).
 // It creates a real AgentTask and dispatches it through AgentManager's
 // executeAndWait() — the authoritative agent task lifecycle.
 //
@@ -236,7 +98,8 @@ const CHAT_AGENT_ID = 'architect-agent';
 // Editor context received from the frontend. It contains only relative editor
 // paths and unsaved buffer content; the workspace root is resolved server-side.
 interface WorkspaceContext {
-  /** @deprecated Ignored. Kept only for historical in-process unit callers. */
+  /** Fallback root path when WorkspaceIdentity.rootPath is unavailable
+   *  (e.g. in-process unit callers). Read at the rootPath resolution below. */
   workspaceRoot?: string;
   activeFile?: string;
   openFiles?: string[];

@@ -40,7 +40,10 @@ jobs:
       # upr-phase1-step2b-abortsignal-cap were un-excluded — verified passing
       # (local: real typecheck steps + real AbortSignal timeout budgets, ~58s,
       # no network, reliable).
-      - run: npm run test -- --exclude tests/unit/ghost-remediation.test.ts
+      # Phase 5 (item 3): coverage gate — test:coverage runs the full suite with
+      # v8 coverage + enforces the thresholds in vitest.config.ts (floor: 43%
+      # lines; target: 60% by P5). Fails CI if coverage drops below the floor.
+      - run: npm run test:coverage -- --exclude tests/unit/ghost-remediation.test.ts
       - run: bash ../scripts/grep-audit.sh
       - name: Boot smoke test (health + Express 5 route integrity)
         # Boots the real server and confirms:
