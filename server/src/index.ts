@@ -17,6 +17,7 @@ import { agentsRouter } from './routes/agents.js';
 import { healthRouter } from './routes/health.js';
 import { tracesRouter } from './routes/traces.js';
 import { mcpRouter } from './routes/mcp.js';
+import { siteBuilderRouter } from './routes/site-builder.js';
 import { skillsRouter } from './routes/skills.js';
 import { fabricationRouter } from './routes/fabrication.js';
 import { sandboxRouter } from './routes/sandbox.js';
@@ -79,6 +80,10 @@ async function main() {
   for (const { agent } of loadedAgents) {
     agentManager.register(agent);
   }
+  // Phase 4 (item 8): register the site-builder agent (lives in src/site-builder/,
+  // not src/agents/, so loadAgents doesn't auto-discover it).
+  const { SiteBuilderAgent } = await import('./site-builder/index.js');
+  agentManager.register(new SiteBuilderAgent());
 
   // Phase D — Load built-in skill library (TOML files in src/skills/library/)
   const { loadLibrarySkills } = await import('./skills/library/index.js');
@@ -201,6 +206,7 @@ async function main() {
   app.use('/api/providers', providersRouter); // backward compat — old clients
   app.use('/api/hub', providersRouter);        // Phase 3 — new canonical path
   app.use('/api/mcp', mcpRouter);              // Phase 4 (item 12) — MCP client
+  app.use('/api/site-builder', siteBuilderRouter); // Phase 4 (item 8) — site-builder
   app.use('/api/project-files', projectFilesRouter);
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/system', systemHealthRouter);
