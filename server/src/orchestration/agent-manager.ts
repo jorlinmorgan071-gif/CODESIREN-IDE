@@ -10,6 +10,7 @@
 // server/observability/ (Section 6 #10) — captured now while it's cheap.
 
 import { v4 as uuid } from 'uuid';
+import { memoryEngine } from '../memory/engine.js';
 import type { IAgent } from '../agents/base-agent.js';
 import type {
   AgentTask,
@@ -76,6 +77,17 @@ class AgentManager {
           }, ASSEMBLE_TIMEOUT_MS),
         ),
       ]);
+      // Phase 3 (item 9): recall the user's durable preferences + attach to
+      // the bundle so agents can consult them before acting. Fail-open — a
+      // recall error or empty prefs doesn't block dispatch.
+      if (result && task.projectId && userId !== 'unknown') {
+        try {
+          const prefs = await memoryEngine.recallPreferences({ userId, projectId: task.projectId });
+          if (prefs.length > 0) result.preferences = prefs;
+        } catch (err: any) {
+          console.warn(`[manager] preference recall failed: ${err.message} (task=${task.id}) — dispatching without preferences`);
+        }
+      }
       return result;
     } catch (err: any) {
       console.warn(`[manager] context assembly failed: ${err.message} (task=${task.id}) — dispatching without bundle (fail-open)`);

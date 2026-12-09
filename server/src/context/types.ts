@@ -1,3 +1,5 @@
+import type { PreferenceRecord } from '../memory/engine.js';
+
 // server/src/context/types.ts
 // Context Manager — type definitions (Phase B, directive Section 1).
 //
@@ -97,6 +99,11 @@ export interface ContextBundle {
   conversationHistory: ConversationTurn[];
   relevantMemory: RelevantMemory[];
   tokenBudget: TokenBudget;
+  // Phase 3 (item 9): the user's durable preferences (session-independent).
+  // Attached by AgentManager.assembleContextBundle so agents can consult them
+  // before acting (coding style, voice, framework, etc.). Optional — absent
+  // when the user has no preferences or recall failed (fail-open).
+  preferences?: PreferenceRecord[];
 }
 
 /**

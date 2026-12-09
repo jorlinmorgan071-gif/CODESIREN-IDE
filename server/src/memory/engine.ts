@@ -38,7 +38,27 @@ interface MemoryListEntry {
   provenance: MemoryProvenance;
 }
 
+// Phase 3 (item 9): a user preference — durable across sessions. Scoped to
+// (userId, projectId), NOT sessionId, so it survives session changes.
+export interface PreferenceRecord {
+  key: string;
+  value: string;
+  metadata: Record<string, unknown>;
+  createdAt: number;
+  updatedAt: number;
+}
+
+interface PreferenceEntry extends PreferenceRecord {
+  id: string;
+  userId: string;
+  projectId: string;
+}
+
 const inMemoryStore: MemoryEntry[] = [];
+
+// Phase 3 (item 9): ephemeral preference fallback (used when the DB is absent,
+// matching the engine's degraded-mode pattern). Cleared only on process restart.
+const inMemoryPreferences: PreferenceEntry[] = [];
 
 function exactSessionScopeMatches(entry: SessionScope, scope: MemoryReadScope): boolean {
   return scopesMatch(entry, scope) && entry.sessionId === scope.sessionId;
@@ -292,6 +312,115 @@ export class MemoryEngine {
     return inMemoryStore.filter((entry) => sessionId
       ? exactSessionScopeMatches(entry.scope, scope as MemoryReadScope)
       : scopesMatch(entry.scope, scope)).length;
+  }
+
+  // ── Phase 3 (item 9): preferences layer (session-independent) ───────────
+  //
+  // Preferences are scoped to TenantScope (userId + projectId) — NOT sessionId
+  // — so a preference stated in session 1 is recalled in session 2. Stored in
+  // the agent_preferences table (migration 014) with an inMemoryPreferences
+  // fallback for when the DB is absent.
+
+  /**
+   * Store (or upsert) a preference. Restating a key overwrites the prior value.
+   * Emits a `preference:stored` WS event scoped to the tenant.
+   */
+  async storePreference(
+    scope: TenantScope,
+    key: string,
+    value: string,
+    metadata: Record<string, unknown> = {},
+  ): Promise<PreferenceRecord> {
+    if (!key || !value) throw new Error('storePreference: key and value are required');
+    const now = Date.now();
+    if (isDbAvailable()) {
+      try {
+        await query(
+          `INSERT INTO agent_preferences (user_id, project_id, key, value, metadata)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (user_id, project_id, key) DO UPDATE
+             SET value = EXCLUDED.value, metadata = EXCLUDED.metadata, updated_at = now()`,
+          [scope.userId, scope.projectId, key, value, JSON.stringify(metadata)],
+        );
+      } catch (error) {
+        console.warn(`[memory] durable preference write unavailable; retaining ephemeral (${error instanceof Error ? error.message : String(error)})`);
+        this.upsertEphemeralPreference(scope, key, value, metadata, now);
+      }
+    } else {
+      this.upsertEphemeralPreference(scope, key, value, metadata, now);
+    }
+    broadcast(makeEvent('preference:stored' as never, { key, projectId: scope.projectId, ts: now }, scope));
+    return { key, value, metadata, createdAt: now, updatedAt: now };
+  }
+
+  private upsertEphemeralPreference(
+    scope: TenantScope,
+    key: string,
+    value: string,
+    metadata: Record<string, unknown>,
+    now: number,
+  ): void {
+    const idx = inMemoryPreferences.findIndex(
+      (p) => p.userId === scope.userId && p.projectId === scope.projectId && p.key === key,
+    );
+    if (idx >= 0) {
+      inMemoryPreferences[idx] = { ...inMemoryPreferences[idx], value, metadata, updatedAt: now };
+    } else {
+      inMemoryPreferences.push({
+        id: crypto.randomUUID(), userId: scope.userId, projectId: scope.projectId,
+        key, value, metadata, createdAt: now, updatedAt: now,
+      });
+    }
+  }
+
+  /**
+   * Recall all preferences for the tenant (user + project). Session-independent
+   * — the same set is returned regardless of which session asks.
+   */
+  async recallPreferences(scope: TenantScope): Promise<PreferenceRecord[]> {
+    if (isDbAvailable()) {
+      try {
+        const rows = await query<{ key: string; value: string; metadata: unknown; created_at: string | Date; updated_at: string | Date }>(
+          `SELECT key, value, metadata, created_at, updated_at FROM agent_preferences
+           WHERE user_id = $1 AND project_id = $2 ORDER BY updated_at DESC`,
+          [scope.userId, scope.projectId],
+        );
+        return rows.map((row) => ({
+          key: row.key,
+          value: row.value,
+          metadata: (typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata) as Record<string, unknown>,
+          createdAt: new Date(row.created_at).getTime(),
+          updatedAt: new Date(row.updated_at).getTime(),
+        }));
+      } catch (error) {
+        console.warn(`[memory] durable preference recall unavailable; using ephemeral (${error instanceof Error ? error.message : String(error)})`);
+      }
+    }
+    return inMemoryPreferences
+      .filter((p) => p.userId === scope.userId && p.projectId === scope.projectId)
+      .map((p) => ({ key: p.key, value: p.value, metadata: p.metadata, createdAt: p.createdAt, updatedAt: p.updatedAt }));
+  }
+
+  /**
+   * Delete a preference by key. Returns true if a preference was removed.
+   */
+  async deletePreference(scope: TenantScope, key: string): Promise<boolean> {
+    if (isDbAvailable()) {
+      try {
+        const rows = await query<{ key: string }>(
+          `DELETE FROM agent_preferences WHERE user_id = $1 AND project_id = $2 AND key = $3 RETURNING key`,
+          [scope.userId, scope.projectId, key],
+        );
+        if (rows.length > 0) return true;
+      } catch (error) {
+        console.warn(`[memory] durable preference delete unavailable; using ephemeral (${error instanceof Error ? error.message : String(error)})`);
+      }
+    }
+    const idx = inMemoryPreferences.findIndex(
+      (p) => p.userId === scope.userId && p.projectId === scope.projectId && p.key === key,
+    );
+    if (idx >= 0) { inMemoryPreferences.splice(idx, 1); return true; }
+    return false;
   }
 }
 
