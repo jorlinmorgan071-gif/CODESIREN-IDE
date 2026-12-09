@@ -1,3 +1,5 @@
+import type { RequiredInput } from '../orchestrator/clarify.js';
+
 // server/src/agents/base-agent.ts
 // IAgent abstract class — PDF Section 05.
 //
@@ -49,6 +51,13 @@ export abstract class IAgent {
   // other agents just hold SkillRefs to invoke.
   acceptsSkills = false;
   skills: SkillRef[] = [];
+
+  // Phase 3 (item 13): the inputs this agent requires before acting. The
+  // agent-manager runs detectGaps() against these before dispatch; if one is
+  // missing, the agent asks a structured clarifying question through chat
+  // before acting (rather than guessing). Optional — agents that don't declare
+  // inputs dispatch immediately.
+  requiredInputs?: RequiredInput[];
 
   constructor(initialTrust = 0.8) {
     this.trustScore = initialTrust;

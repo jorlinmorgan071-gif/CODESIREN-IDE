@@ -11,6 +11,7 @@
 
 import { v4 as uuid } from 'uuid';
 import { memoryEngine } from '../memory/engine.js';
+import { detectGaps, buildClarifyingQuestion } from '../orchestrator/clarify.js';
 import type { IAgent } from '../agents/base-agent.js';
 import type {
   AgentTask,
@@ -176,6 +177,27 @@ class AgentManager {
         recoverable: false,
       }, scope);
       broadcast(errEvent);
+      return;
+    }
+
+    // Phase 3 (item 13): gap-detection — if the agent declares required inputs
+    // and any are missing, ask a structured clarifying question through chat
+    // BEFORE acting (rather than guessing). The task is suspended (not
+    // dispatched) until the user answers; a new task carrying the answer
+    // re-dispatches.
+    const clarificationGaps = detectGaps(
+      task.description,
+      task.context as unknown as Record<string, unknown>,
+      agent.requiredInputs,
+    );
+    if (clarificationGaps.length > 0) {
+      broadcast(makeEvent('agent:clarify' as never, {
+        agentId: agent.id,
+        taskId: task.id,
+        question: buildClarifyingQuestion(clarificationGaps),
+        gaps: clarificationGaps,
+        ts: Date.now(),
+      }, scope));
       return;
     }
 

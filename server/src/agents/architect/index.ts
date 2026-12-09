@@ -170,6 +170,18 @@ export class ArchitectAgent extends IAgent {
   readonly icon = 'building-2';
   readonly color = '#EE1C1C';
 
+  // Phase 3 (item 13): the architect asks for details when the request is too
+  // vague to act on (the exit-gate case: "build a site" with no features). A
+  // description of 20+ chars is treated as substantive enough to proceed.
+  requiredInputs = [
+    {
+      field: 'details',
+      label: 'details',
+      question: "What would you like me to build? Please add the key features or target (e.g. 'a REST API for a todo app with JWT auth', 'a React analytics dashboard with 3 charts').",
+      detect: (desc: string) => desc.trim().length >= 20,
+    },
+  ];
+
   constructor() {
     super(0.94);  // matches demoData.ts row a1
   }
