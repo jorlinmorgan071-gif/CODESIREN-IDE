@@ -615,3 +615,32 @@ function escapeXml(s: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+// ── Phase 2 (item 20): provider prosody mapping ──────────────────────────
+//
+// ElevenLabs does NOT accept SSML or pitch/rate directly — its only prosody
+// control is `voice_settings` (stability, similarity_boost, style). This maps
+// the prosody layer's emotion to those knobs so the ElevenLabs provider can
+// apply agent-state-driven prosody. Kokoro (sidecar) does not yet accept a
+// speed param; that's a follow-up.
+
+export interface ElevenLabsVoiceSettings {
+  stability: number;        // 0..1 — lower = more expressive/variable
+  similarity_boost: number; // 0..1 — higher = closer to the source voice
+  style: number;            // 0..1 — higher = more stylized/exaggerated
+  use_speaker_boost: boolean;
+}
+
+export function prosodyToElevenLabsVoiceSettings(prosody: ProsodyParams): ElevenLabsVoiceSettings {
+  switch (prosody.emotion) {
+    case 'happy':
+      return { stability: 0.3, similarity_boost: 0.75, style: 0.6, use_speaker_boost: true };
+    case 'sad':
+      return { stability: 0.7, similarity_boost: 0.75, style: 0.3, use_speaker_boost: false };
+    case 'thinking':
+      return { stability: 0.6, similarity_boost: 0.75, style: 0.2, use_speaker_boost: false };
+    case 'neutral':
+    default:
+      return { stability: 0.5, similarity_boost: 0.75, style: 0.0, use_speaker_boost: true };
+  }
+}

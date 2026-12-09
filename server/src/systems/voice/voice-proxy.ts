@@ -19,6 +19,7 @@ import { makeEvent, broadcast } from '../../ws/events.js';
 import type { AgentTask } from '../../types.js';
 import { getTTSProvider } from './tts-provider.js';
 import { getASRProvider } from './asr-provider.js';
+import { prosodyForAgentState, type AgentVoiceState } from '../../orchestrator/voice-settings.js';
 
 // ── Types ────────────────────────────────────────────────────────────────
 
@@ -406,7 +407,7 @@ class VoiceProxy {
       }
       // User said something else during confirmation — prompt again
       logger.info(`[voice-proxy] unrecognized during confirmation: "${transcript}"`);
-      await this.speakText(sessionId, "I didn't catch that. Say yes to confirm, or cancel to abort.");
+      await this.speakText(sessionId, "I didn't catch that. Say yes to confirm, or cancel to abort.", 'error');
       return;
     }
 
@@ -648,11 +649,12 @@ class VoiceProxy {
    * Helper: speak a text string via TTS + broadcast it as a voice:agent-response.
    * Used for confirmation prompts, result reporting, and error messages.
    */
-  private async speakText(sessionId: string, text: string): Promise<void> {
+  private async speakText(sessionId: string, text: string, agentState?: AgentVoiceState): Promise<void> {
     let audioBase64: string | null = null;
     try {
       const tts = getTTSProvider();
-      const result = await tts.speak(text);
+      const prosody = agentState ? prosodyForAgentState(agentState) : undefined;
+      const result = await tts.speak(text, prosody ? { prosody } : undefined);
       audioBase64 = result.audioBase64;
     } catch (err: any) {
       logger.warn(`[voice-proxy] speakText TTS failed: ${err.message}`);
@@ -901,7 +903,7 @@ class VoiceProxy {
       error = err.message;
     }
 
-    await this.speakText(sessionId, resultText);
+    await this.speakText(sessionId, resultText, success ? 'success' : 'error');
 
     broadcast(makeEvent('voice:write-result' as any, {
       sessionId,

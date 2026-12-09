@@ -27,13 +27,14 @@ export interface TTSProvider {
    * @param text The text to speak (max 1024 chars per z-ai limit)
    * @returns TTSResult with base64 audio + metadata
    */
-  speak(text: string): Promise<TTSResult>;
+  speak(text: string, opts?: { prosody?: ProsodyParams }): Promise<TTSResult>;
 }
 
 
 // ── StubTTSProvider — for testing ───────────────────────────
 
 import { wrapPcmInWav, pcmDurationMs } from './audio-wav.js';
+import type { ProsodyParams } from '../../orchestrator/voice-settings.js';
 
 export class StubTTSProvider implements TTSProvider {
   readonly implementation = 'stub';

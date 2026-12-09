@@ -22,6 +22,7 @@
 // used by every other API key in the codebase.
 
 import { wrapPcmInWav, pcmDurationMs } from './audio-wav.js';
+import { prosodyToElevenLabsVoiceSettings, type ProsodyParams } from '../../orchestrator/voice-settings.js';
 import type { TTSProvider, TTSResult } from './tts-provider.js';
 
 // ── Constants ────────────────────────────────────────────────────────────
@@ -83,7 +84,7 @@ export class ElevenLabsTTSProvider implements TTSProvider {
     this.modelId = opts.modelId ?? DEFAULT_MODEL_ID;
   }
 
-  async speak(text: string): Promise<TTSResult> {
+  async speak(text: string, opts?: { prosody?: ProsodyParams }): Promise<TTSResult> {
     // ── Pre-flight: empty text (matches ZaiTTSProvider pattern) ──────────
     if (!text || text.trim().length === 0) {
       throw new Error('TTS: empty text');
@@ -107,6 +108,7 @@ export class ElevenLabsTTSProvider implements TTSProvider {
     const body = JSON.stringify({
       text,
       model_id: this.modelId,
+      ...(opts?.prosody ? { voice_settings: prosodyToElevenLabsVoiceSettings(opts.prosody) } : {}),
     });
 
     const controller = new AbortController();
