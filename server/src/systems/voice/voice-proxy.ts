@@ -54,6 +54,8 @@ interface PendingConfirmation {
 import {
   containsTriggerPhrase,
   stripTriggerPhrase,
+  containsWakeWord,
+  stripWakeWord,
   classifyIntent,
   type VoiceIntent,
   type WriteRouteParams,
@@ -421,19 +423,21 @@ class VoiceProxy {
       session.transcriptBuffer = session.transcriptBuffer.slice(-10);
     }
 
-    // Check for trigger phrase — only invoke the intent router if present.
-    // Nothing gets acted on until the trigger phrase is heard.
-    if (containsTriggerPhrase(transcript)) {
-      logger.info(`[voice-proxy] trigger phrase detected in transcript`);
+    // Check for the trigger phrase OR the wake word — either invokes the
+    // intent router. The wake word ("hey code siren" / "hey siren") is the
+    // always-listened entry point (item 21); the trigger phrase ("go siren")
+    // is the push-to-speak entry point. Nothing gets acted on until one is heard.
+    if (containsTriggerPhrase(transcript) || containsWakeWord(transcript)) {
+      logger.info(`[voice-proxy] trigger phrase or wake word detected in transcript`);
 
       // Use the full accumulated buffer for context, with the trigger phrase
-      // stripped from the current turn
+      // AND any wake word stripped from the current turn.
       const fullContext = [...session.transcriptBuffer].join(' ');
-      const cleanedTranscript = stripTriggerPhrase(fullContext);
+      const cleanedTranscript = stripTriggerPhrase(stripWakeWord(fullContext));
 
       if (!cleanedTranscript.trim()) {
-        // Trigger phrase with no actual request — ask what to do
-        const promptText = "I heard the trigger phrase, but I didn't catch what you'd like me to do. What route would you like me to add?";
+        // Wake word / trigger phrase with no actual request — ask what to do
+        const promptText = "I heard you, but I didn't catch what you'd like me to do. What would you like me to create or run?";
         await this.speakText(sessionId, promptText);
         return;
       }
