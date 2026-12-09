@@ -25,6 +25,34 @@ export interface WakeWordDetectorOptions {
   onError?: (reason: string) => void;
 }
 
+// Minimal shapes for the browser SpeechRecognition API (not in the TS lib by
+// default). Kept local so we avoid `any` and satisfy the strict lint.
+interface SpeechRecognitionResultLike {
+  transcript: string;
+}
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: SpeechRecognitionResultLike[][];
+}
+interface SpeechRecognitionErrorEventLike {
+  error?: string;
+}
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+}
+
+interface WindowWithSpeechRecognition {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+}
+
 /**
  * Did the recognized transcript start with a wake word? Exported so callers
  * can re-check a transcript without constructing a detector.
@@ -34,8 +62,13 @@ export function transcriptHasWakeWord(transcript: string): boolean {
   return WAKE_WORDS.some((w) => lower.startsWith(w));
 }
 
+function errorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  return String(err);
+}
+
 export class WakeWordDetector {
-  private recognition: any = null;
+  private recognition: SpeechRecognitionLike | null = null;
   private active = false;
   private opts: WakeWordDetectorOptions;
 
@@ -45,10 +78,9 @@ export class WakeWordDetector {
 
   /** SpeechRecognition (or webkitSpeechRecognition) is available in this browser. */
   static isSupported(): boolean {
-    return (
-      typeof window !== 'undefined' &&
-      ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
-    );
+    if (typeof window === 'undefined') return false;
+    const w = window as unknown as WindowWithSpeechRecognition;
+    return Boolean(w.SpeechRecognition ?? w.webkitSpeechRecognition);
   }
 
   /** Begin continuous listening. No-op if already active. Fires onWakeWord on
@@ -60,22 +92,26 @@ export class WakeWordDetector {
       this.opts.onError?.('SpeechRecognition not supported in this browser — use push-to-talk.');
       return;
     }
-    const SR =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const w = window as unknown as WindowWithSpeechRecognition;
+    const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!SR) {
+      this.opts.onError?.('SpeechRecognition not available.');
+      return;
+    }
     const rec = new SR();
     rec.continuous = true;
     rec.interimResults = true;
     rec.lang = 'en-US';
-    rec.onresult = (event: any) => {
+    rec.onresult = (event) => {
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript: string = event.results[i][0].transcript;
+        const transcript = event.results[i][0].transcript;
         if (transcriptHasWakeWord(transcript)) {
           this.opts.onWakeWord(transcript);
         }
       }
     };
-    rec.onerror = (e: any) => {
-      this.opts.onError?.(`SpeechRecognition error: ${e?.error ?? 'unknown'}`);
+    rec.onerror = (e) => {
+      this.opts.onError?.(`SpeechRecognition error: ${e.error ?? 'unknown'}`);
     };
     rec.onend = () => {
       // Restart if still active — continuous mode can stop on silence.
@@ -91,8 +127,8 @@ export class WakeWordDetector {
       rec.start();
       this.recognition = rec;
       this.active = true;
-    } catch (err: any) {
-      this.opts.onError?.(`Failed to start wake-word detector: ${err?.message ?? 'unknown'}`);
+    } catch (err) {
+      this.opts.onError?.(`Failed to start wake-word detector: ${errorMessage(err)}`);
     }
   }
 

@@ -8,31 +8,54 @@ import {
   transcriptHasWakeWord,
 } from '../src/lib/wake-word-detector';
 
+// Minimal shapes the detector expects (kept inline so the test is self-contained).
+interface MockEvent {
+  resultIndex: number;
+  results: { transcript: string }[][];
+}
+interface MockErrorEvent {
+  error?: string;
+}
+
 // A minimal SpeechRecognition mock that records config + lets the test fire
 // onresult manually (the real SpeechRecognition is browser-only).
 class MockSpeechRecognition {
   continuous = false;
   interimResults = false;
   lang = '';
-  onresult: ((e: any) => void) | null = null;
-  onerror: ((e: any) => void) | null = null;
+  onresult: ((event: MockEvent) => void) | null = null;
+  onerror: ((event: MockErrorEvent) => void) | null = null;
   onend: (() => void) | null = null;
   start = vi.fn();
   stop = vi.fn();
   /** Test helper: simulate a recognition result with the given transcript. */
-  fireResult(transcript: string) {
+  fireResult(transcript: string): void {
     this.onresult?.({ resultIndex: 0, results: [[{ transcript }]] });
   }
 }
 
+interface WindowWithSR {
+  SpeechRecognition?: new () => unknown;
+  webkitSpeechRecognition?: new () => unknown;
+}
+
+function winSR(): WindowWithSR {
+  return window as unknown as WindowWithSR;
+}
+
+// Access the detector's private recognition instance without `any`.
+function getRec(d: WakeWordDetector): MockSpeechRecognition {
+  return (d as unknown as { recognition: MockSpeechRecognition }).recognition;
+}
+
 describe('Phase 2 (item 21): wake-word detector', () => {
   beforeEach(() => {
-    (window as any).SpeechRecognition = MockSpeechRecognition;
-    delete (window as any).webkitSpeechRecognition;
+    winSR().SpeechRecognition = MockSpeechRecognition;
+    delete winSR().webkitSpeechRecognition;
   });
   afterEach(() => {
-    delete (window as any).SpeechRecognition;
-    delete (window as any).webkitSpeechRecognition;
+    delete winSR().SpeechRecognition;
+    delete winSR().webkitSpeechRecognition;
   });
 
   it('WAKE_WORDS includes "hey code siren" + "hey siren" (excludes the forbidden alternative)', () => {
@@ -59,7 +82,7 @@ describe('Phase 2 (item 21): wake-word detector', () => {
   });
 
   it('isSupported is false when SpeechRecognition is absent', () => {
-    delete (window as any).SpeechRecognition;
+    delete winSR().SpeechRecognition;
     expect(WakeWordDetector.isSupported()).toBe(false);
   });
 
@@ -67,8 +90,7 @@ describe('Phase 2 (item 21): wake-word detector', () => {
     const onWakeWord = vi.fn();
     const d = new WakeWordDetector({ onWakeWord });
     d.start();
-    const rec = d['recognition'] as MockSpeechRecognition;
-    rec.fireResult('Hey Code Siren run the tests');
+    getRec(d).fireResult('Hey Code Siren run the tests');
     expect(onWakeWord).toHaveBeenCalledTimes(1);
     expect(onWakeWord.mock.calls[0][0]).toContain('Hey Code Siren');
     d.stop();
@@ -78,14 +100,13 @@ describe('Phase 2 (item 21): wake-word detector', () => {
     const onWakeWord = vi.fn();
     const d = new WakeWordDetector({ onWakeWord });
     d.start();
-    const rec = d['recognition'] as MockSpeechRecognition;
-    rec.fireResult('run the tests');
+    getRec(d).fireResult('run the tests');
     expect(onWakeWord).not.toHaveBeenCalled();
     d.stop();
   });
 
   it('start fires onError when unsupported', () => {
-    delete (window as any).SpeechRecognition;
+    delete winSR().SpeechRecognition;
     const onError = vi.fn();
     const d = new WakeWordDetector({ onWakeWord: () => {}, onError });
     d.start();
@@ -96,9 +117,9 @@ describe('Phase 2 (item 21): wake-word detector', () => {
   it('start is a no-op when already active', () => {
     const d = new WakeWordDetector({ onWakeWord: () => {} });
     d.start();
-    const rec1 = d['recognition'];
+    const rec1 = getRec(d);
     d.start(); // second start — no-op
-    expect(d['recognition']).toBe(rec1);
+    expect(getRec(d)).toBe(rec1);
     d.stop();
   });
 
@@ -108,6 +129,6 @@ describe('Phase 2 (item 21): wake-word detector', () => {
     expect(d.isActive).toBe(true);
     d.stop();
     expect(d.isActive).toBe(false);
-    expect(d['recognition']).toBeNull();
+    expect((d as unknown as { recognition: unknown }).recognition).toBeNull();
   });
 });
