@@ -30,13 +30,12 @@ jobs:
       - name: Fail if any tracked file exceeds 2 MB outside the allowlist
         run: |
           set -e
-          # Allowlist — the 4 canonical VRM avatars shipped to the frontend.
+          # Allowlist — the 3 canonical VRM avatars shipped to the frontend.
           # Source: app/public/models/manifest.json (the avatar picker list).
           ALLOWLIST=(
             'app/public/models/avatars/default/model.vrm'
-            'app/public/models/avatars/hatsune-miku/model.vrm'
-            'app/public/models/avatars/marionette/model.vrm'
-            'app/public/models/avatars/yinlin/model.vrm'
+            'app/public/models/avatars/vrm-alpha/model.vrm'
+            'app/public/models/avatars/vrm-beta/model.vrm'
           )
 
           # 2 MB in bytes (2 * 1024 * 1024)

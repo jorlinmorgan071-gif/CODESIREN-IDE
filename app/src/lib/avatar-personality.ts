@@ -74,8 +74,8 @@ export interface AvatarPersonality {
 
 const BUILT_IN_PERSONALITIES: AvatarPersonality[] = [
   {
-    avatarId: 'hatsune-miku',
-    displayName: 'Hatsune Miku',
+    avatarId: 'vrm-alpha',
+    displayName: 'VRM Alpha',
     source: 'built-in',
     temperament: 'bubbly',
     idlePool: ['catwalk-idle-twist-l', 'catwalk-idle-twist-r', 'standing-idle', 'catwalk-idle-to-twist-r'],
@@ -93,8 +93,8 @@ const BUILT_IN_PERSONALITIES: AvatarPersonality[] = [
     greetOnLoadProbability: 0.85,
   },
   {
-    avatarId: 'marionette',
-    displayName: 'Marionette',
+    avatarId: 'vrm-beta',
+    displayName: 'VRM Beta',
     source: 'built-in',
     temperament: 'graceful',
     idlePool: ['catwalk-idle-to-twist-r', 'catwalk-idle-twist-r', 'standing-idle'],
@@ -110,25 +110,6 @@ const BUILT_IN_PERSONALITIES: AvatarPersonality[] = [
     swayAmplitude: 0.9,
     preferredEnterAnimation: 'standing-idle',
     greetOnLoadProbability: 0.3,
-  },
-  {
-    avatarId: 'yinlin',
-    displayName: 'Yinlin',
-    source: 'built-in',
-    temperament: 'stoic',
-    idlePool: ['standing-idle', 'catwalk-idle-twist-l'],
-    gesturePool: ['waving', 'looking-behind'],
-    celebratePool: ['excited', 'northern-soul-spin-combo'],
-    restPool: ['praying', 'standing-idle'],
-    idleSwapMeanSeconds: 14,
-    microExpressionMeanSeconds: 9,
-    lookAroundMeanSeconds: 11,
-    blinkRateScale: 0.9,
-    maintainsEyeContact: true,
-    swaySpeed: 0.8,
-    swayAmplitude: 0.7,
-    preferredEnterAnimation: 'standing-idle',
-    greetOnLoadProbability: 0.15,
   },
   {
     avatarId: 'default',

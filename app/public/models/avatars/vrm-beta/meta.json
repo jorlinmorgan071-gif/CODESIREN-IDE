@@ -1,0 +1,10 @@
+{
+  "id": "vrm-beta",
+  "name": "VRM Beta",
+  "format": "0.x",
+  "hasExpressions": false,
+  "expressionCount": 0,
+  "hasSpringBones": true,
+  "authors": "Imported VRM (VRoid export)",
+  "source": "uploaded by user"
+}

@@ -112,8 +112,8 @@ describe('avatar personality profiles', () => {
   it('ships profiles for every built-in avatar', () => {
     const profiles = listAvatarPersonalities();
     const ids = profiles.map((p) => p.avatarId);
-    expect(ids).toEqual(expect.arrayContaining(['default', 'hatsune-miku', 'yinlin', 'marionette']));
-    expect(profiles.length).toBeGreaterThanOrEqual(4);
+    expect(ids).toEqual(expect.arrayContaining(['default', 'vrm-alpha', 'vrm-beta']));
+    expect(profiles.length).toBeGreaterThanOrEqual(3);
   });
 
   it('each personality has a non-empty idle pool', () => {
@@ -125,20 +125,20 @@ describe('avatar personality profiles', () => {
     }
   });
 
-  it('hatsune-miku is bubbly — faster blink rate and shorter idle swaps than the default avatar', () => {
-    const miku = getAvatarPersonality('hatsune-miku');
+  it('vrm-alpha is bubbly — faster blink rate and shorter idle swaps than the default avatar', () => {
+    const alpha = getAvatarPersonality('vrm-alpha');
     const def = getAvatarPersonality('default');
-    expect(miku.temperament).toBe('bubbly');
-    expect(miku.blinkRateScale).toBeGreaterThan(def.blinkRateScale);
-    expect(miku.idleSwapMeanSeconds).toBeLessThan(def.idleSwapMeanSeconds);
-    expect(miku.greetOnLoadProbability).toBeGreaterThan(def.greetOnLoadProbability);
+    expect(alpha.temperament).toBe('bubbly');
+    expect(alpha.blinkRateScale).toBeGreaterThan(def.blinkRateScale);
+    expect(alpha.idleSwapMeanSeconds).toBeLessThan(def.idleSwapMeanSeconds);
+    expect(alpha.greetOnLoadProbability).toBeGreaterThan(def.greetOnLoadProbability);
   });
 
-  it('marionette is graceful — slower blink rate than default', () => {
-    const mar = getAvatarPersonality('marionette');
+  it('vrm-beta is graceful — slower blink rate than default', () => {
+    const beta = getAvatarPersonality('vrm-beta');
     const def = getAvatarPersonality('default');
-    expect(mar.temperament).toBe('graceful');
-    expect(mar.blinkRateScale).toBeLessThan(def.blinkRateScale);
+    expect(beta.temperament).toBe('graceful');
+    expect(beta.blinkRateScale).toBeLessThan(def.blinkRateScale);
   });
 
   it('falls back to the default personality for unknown avatar ids', () => {
@@ -362,8 +362,8 @@ const stubCapabilities = {
 
 describe('auto-cycle scheduler', () => {
   it('initialises with a personality matching the avatar id', () => {
-    const state = createAutoCycleState('hatsune-miku', 0);
-    expect(state.personality.avatarId).toBe('hatsune-miku');
+    const state = createAutoCycleState('vrm-alpha', 0);
+    expect(state.personality.avatarId).toBe('vrm-alpha');
     expect(state.personality.temperament).toBe('bubbly');
   });
 
@@ -389,8 +389,8 @@ describe('auto-cycle scheduler', () => {
   it('resetForNewModel preserves lastExpressionId across model swaps', () => {
     const state = createAutoCycleState('default', 0);
     state.lastExpressionId = 'soft-smile';
-    const next = resetForNewModel(state, 'hatsune-miku', 1000);
-    expect(next.personality.avatarId).toBe('hatsune-miku');
+    const next = resetForNewModel(state, 'vrm-alpha', 1000);
+    expect(next.personality.avatarId).toBe('vrm-alpha');
     expect(next.lastExpressionId).toBe('soft-smile');
     expect(next.greeted).toBe(false);
   });
@@ -461,7 +461,7 @@ describe('auto-cycle scheduler', () => {
   });
 
   it('finalisePersonalityWithCapabilities skips built-in avatars', () => {
-    const state = createAutoCycleState('hatsune-miku', 0);
+    const state = createAutoCycleState('vrm-alpha', 0);
     expect(state.personality.temperament).toBe('bubbly');
     // Pass caps that would have inferred "stoic" if applied.
     const stoicCaps: AvatarCapabilities = {
@@ -472,7 +472,7 @@ describe('auto-cycle scheduler', () => {
       hasSpringBones: false,
       springBoneCount: 0,
     };
-    finalisePersonalityWithCapabilities(state, 'hatsune-miku', stoicCaps);
+    finalisePersonalityWithCapabilities(state, 'vrm-alpha', stoicCaps);
     // Built-in personality is preserved.
     expect(state.personality.temperament).toBe('bubbly');
     expect(state.personalityFinalised).toBe(true);

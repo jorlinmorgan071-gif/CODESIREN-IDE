@@ -40,9 +40,9 @@ export function applyAvatarCompatibilityProfile(vrm: VRM, scene: THREE.Object3D,
 
 export function applyAvatarPresentationPose(group: THREE.Group, pose: AvatarMotionPose, profile: AvatarCompatibilityProfile): void {
   // Vertical offset must be on the Y axis (up/down), not X (sideways).
-  // The pre-existing implementation used X, which on the Hatsune Miku
-  // avatar visibly shifted her sideways during 'enter' / 'bored' /
-  // 'rest' states and made her appear partially off-screen, mimicking
+  // The pre-existing implementation used X, which on the vrm-alpha
+  // avatar visibly shifted it sideways during 'enter' / 'bored' /
+  // 'rest' states and made it appear partially off-screen, mimicking
   // "missing body parts".
   group.position.set(0, pose.verticalOffset, 0);
   group.rotation.set(

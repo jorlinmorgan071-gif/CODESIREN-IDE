@@ -41,24 +41,24 @@ function capabilities(overrides: Partial<AvatarCapabilities> = {}): AvatarCapabi
 describe('Avatar Compatibility Profile System', () => {
   it('registers, resolves, replaces, and safely falls back for unknown model identities', () => {
     const defaultProfile = profileFor('default');
-    const mikuProfile = profileFor('hatsune-miku');
+    const alphaProfile = profileFor('vrm-alpha');
     const registry = new AvatarCompatibilityProfileRegistry([defaultProfile]);
 
-    expect(resolveAvatarCompatibility('/models/avatars/hatsune-miku/model.vrm', registry)).toMatchObject({
+    expect(resolveAvatarCompatibility('/models/avatars/vrm-alpha/model.vrm', registry)).toMatchObject({
       source: 'unknown-fallback',
-      requestedModelId: 'hatsune-miku',
+      requestedModelId: 'vrm-alpha',
       profile: { identity: { modelId: 'default' } },
     });
 
-    registry.register(mikuProfile);
-    expect(resolveAvatarCompatibility('/models/avatars/hatsune-miku/model.vrm', registry)).toMatchObject({
+    registry.register(alphaProfile);
+    expect(resolveAvatarCompatibility('/models/avatars/vrm-alpha/model.vrm', registry)).toMatchObject({
       source: 'exact',
-      profile: { identity: { modelId: 'hatsune-miku' } },
+      profile: { identity: { modelId: 'vrm-alpha' } },
     });
-    expect(() => registry.register(mikuProfile)).toThrow('already registered');
+    expect(() => registry.register(alphaProfile)).toThrow('already registered');
 
-    registry.replace({ ...mikuProfile, rendering: { ...mikuProfile.rendering, renderScale: 1.25 } });
-    expect(registry.get('hatsune-miku')?.rendering.renderScale).toBe(1.25);
+    registry.replace({ ...alphaProfile, rendering: { ...alphaProfile.rendering, renderScale: 1.25 } });
+    expect(registry.get('vrm-alpha')?.rendering.renderScale).toBe(1.25);
 
     expect(resolveAvatarCompatibility('/models/avatars/unmeasured/model.vrm', registry)).toMatchObject({
       source: 'unknown-fallback',
@@ -75,7 +75,7 @@ describe('Avatar Compatibility Profile System', () => {
   it('accepts a complete valid profile and identifies missing, invalid, and non-finite values', () => {
     expect(validateAvatarCompatibilityProfile(profileFor('default'))).toMatchObject({ valid: true, issues: [] });
 
-    const invalid = profileFor('yinlin');
+    const invalid = profileFor('vrm-beta');
     invalid.identity.displayName = '  ';
     invalid.identity.modelPaths = [];
     invalid.transform.scale = 0;
@@ -152,9 +152,9 @@ describe('Avatar Compatibility Profile System', () => {
   it('resolves each built-in avatar in a switch sequence and uses a procedural VRMA fallback when humanoid support is absent', () => {
     const sequence: readonly [string, AvatarProfileId][] = [
       ['/models/avatars/default/model.vrm', 'default'],
-      ['/models/avatars/hatsune-miku/model.vrm', 'hatsune-miku'],
-      ['/models/avatars/yinlin/model.vrm', 'yinlin'],
-      ['/models/avatars/marionette/model.vrm', 'marionette'],
+      ['/models/avatars/vrm-alpha/model.vrm', 'vrm-alpha'],
+      ['/models/avatars/vrm-beta/model.vrm', 'vrm-beta'],
+      ['/models/avatars/vrm-beta/model.vrm', 'vrm-beta'],
     ];
 
     for (const [url, expectedId] of sequence) {
@@ -175,7 +175,7 @@ describe('Avatar Compatibility Profile System', () => {
       springBoneCount: 4,
       colliderCount: 2,
     });
-    for (const profileId of ['default', 'hatsune-miku', 'yinlin', 'marionette'] as const) {
+    for (const profileId of ['default', 'vrm-alpha', 'vrm-beta'] as const) {
       const diagnostics = createAvatarCompatibilityDiagnostics(
         resolveAvatarCompatibility(`/models/avatars/${profileId}/model.vrm`),
         diagnosticCapabilities,

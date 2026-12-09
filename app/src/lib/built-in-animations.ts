@@ -161,7 +161,7 @@ const IDENTITY: [number, number, number, number] = [0, 0, 0, 1];
 
 // A relaxed standing idle with gentle breathing and subtle weight shift.
 // Includes chest bone scaling for visible breathing (fixes "flat chest"
-// glitch on some VRM models like yinlin).
+// glitch on some VRM models like vrm-beta).
 function buildStandingIdle(): THREE.AnimationClip {
   const duration = 6;
   const t = (s: number) => s;
@@ -181,7 +181,7 @@ function buildStandingIdle(): THREE.AnimationClip {
   ];
   // Chest breathing — subtle scale on the Z axis (forward expansion)
   // This makes the chest visibly expand/contract, simulating breathing.
-  // Without this, some VRM models (like yinlin) appear flat/empty.
+  // Without this, some VRM models (like vrm-beta) appear flat/empty.
   const chestScale: KeyframeVec3[] = [
     { time: t(0), value: [1, 1, 1] },
     { time: t(1.5), value: [1, 1, 1.04] }, // expand on inhale

@@ -131,10 +131,10 @@ describe('animation triggers', () => {
 
     it('uses the personality\'s preferredEnterAnimation as the greeting clip', () => {
       const player = new MockPlayer();
-      const state = createAutoCycleState('hatsune-miku', 1000);
+      const state = createAutoCycleState('vrm-alpha', 1000);
       const result = triggerAvatarSwitch(player as unknown as LocalVrmaPlayer, state);
-      const miku = getAvatarPersonality('hatsune-miku');
-      expect(result.clipId).toBe(miku.preferredEnterAnimation);
+      const alpha = getAvatarPersonality('vrm-alpha');
+      expect(result.clipId).toBe(alpha.preferredEnterAnimation);
     });
   });
 
@@ -191,7 +191,7 @@ describe('animation triggers', () => {
   describe('triggerCelebrate', () => {
     it('installs a celebrate clip from the personality pool', () => {
       const player = new MockPlayer();
-      const state = createAutoCycleState('hatsune-miku', 1000);
+      const state = createAutoCycleState('vrm-alpha', 1000);
       const result = triggerCelebrate(player as unknown as LocalVrmaPlayer, state, 2000);
 
       expect(result.changed).toBe(true);
@@ -205,7 +205,7 @@ describe('animation triggers', () => {
   describe('triggerRest', () => {
     it('installs a rest clip from the personality pool', () => {
       const player = new MockPlayer();
-      const state = createAutoCycleState('marionette', 1000);
+      const state = createAutoCycleState('vrm-beta', 1000);
       const result = triggerRest(player as unknown as LocalVrmaPlayer, state);
 
       expect(result.changed).toBe(true);

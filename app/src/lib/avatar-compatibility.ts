@@ -2,7 +2,7 @@ import type { VRM } from '@pixiv/three-vrm';
 import type { AvatarMotionState } from './avatar-motion';
 import { LOCAL_VRMA_TARGET_STATES, type LocalVrmaRegistry } from './local-vrma-session';
 
-export const BUILT_IN_AVATAR_PROFILE_IDS = ['default', 'hatsune-miku', 'yinlin', 'marionette'] as const;
+export const BUILT_IN_AVATAR_PROFILE_IDS = ['default', 'vrm-alpha', 'vrm-beta'] as const;
 export type AvatarProfileId = (typeof BUILT_IN_AVATAR_PROFILE_IDS)[number];
 export type AvatarProfileSource = 'exact' | 'default-fallback' | 'unknown-fallback';
 export type Vec3 = readonly [number, number, number];
@@ -186,9 +186,8 @@ function createBuiltInProfile(
 
 export const BUILT_IN_AVATAR_PROFILES: readonly AvatarCompatibilityProfile[] = [
   createBuiltInProfile('default', 'Default Avatar', ['No model-specific transform override is measured; inherited engine baseline is in use.']),
-  createBuiltInProfile('hatsune-miku', 'Hatsune Miku', ['No measured Miku-specific transform, gaze, collider, or retarget correction is stored; inherited engine baseline is in use.']),
-  createBuiltInProfile('yinlin', 'Yinlin', ['No measured Yinlin-specific transform, gaze, collider, or retarget correction is stored; inherited engine baseline is in use.']),
-  createBuiltInProfile('marionette', 'Marionette', ['No measured Marionette-specific transform, gaze, collider, or retarget correction is stored; inherited engine baseline is in use.']),
+  createBuiltInProfile('vrm-alpha', 'VRM Alpha', ['No measured VRM Alpha-specific transform, gaze, collider, or retarget correction is stored; inherited engine baseline is in use.']),
+  createBuiltInProfile('vrm-beta', 'VRM Beta', ['No measured VRM Beta-specific transform, gaze, collider, or retarget correction is stored; inherited engine baseline is in use.']),
 ];
 
 const ALL_MOTION_STATES: readonly AvatarMotionState[] = [

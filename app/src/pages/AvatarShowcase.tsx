@@ -258,9 +258,8 @@ function AvatarShowcaseCanvas({ avatarId }: { avatarId: string; displayName: str
 export default function AvatarShowcase() {
   const avatars = [
     { id: 'default', name: 'Default Avatar' },
-    { id: 'hatsune-miku', name: 'Hatsune Miku' },
-    { id: 'yinlin', name: 'Yinlin' },
-    { id: 'marionette', name: 'Marionette' },
+    { id: 'vrm-alpha', name: 'VRM Alpha' },
+    { id: 'vrm-beta', name: 'VRM Beta' },
   ];
   return (
     <div style={{
@@ -273,10 +272,10 @@ export default function AvatarShowcase() {
       <header style={{ marginBottom: 24, textAlign: 'center' }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 6 }}>Avatar Showcase</h1>
         <p style={{ fontSize: 13, color: '#a0a0aa' }}>
-          All 4 built-in VRM avatars running the auto-cycle scheduler with built-in
+          All 3 built-in VRM avatars running the auto-cycle scheduler with built-in
           animations, anime micro-expressions, and per-character personalities.
-          Drag to orbit. The Miku body-missing bug should be gone — every avatar
-          renders fully.
+          Drag to orbit. The two new imported VRMs (vrm-alpha, vrm-beta) load
+          alongside the default avatar — every avatar renders fully.
         </p>
       </header>
       <div style={{

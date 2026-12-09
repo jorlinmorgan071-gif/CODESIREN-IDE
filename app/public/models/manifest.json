@@ -11,36 +11,25 @@
     "thumbnail": "/models/avatars/default/thumbnail.png"
   },
   {
-    "id": "hatsune-miku",
-    "name": "Hatsune Miku",
-    "path": "/models/avatars/hatsune-miku/model.vrm",
+    "id": "vrm-alpha",
+    "name": "VRM Alpha",
+    "path": "/models/avatars/vrm-alpha/model.vrm",
     "format": "0.x",
-    "sizeMB": 16.9,
-    "hasExpressions": true,
-    "expressionCount": 14,
-    "authors": "RemiX3",
-    "thumbnail": "/models/avatars/hatsune-miku/thumbnail.png"
+    "sizeMB": 38.0,
+    "hasExpressions": false,
+    "expressionCount": 0,
+    "authors": "Imported VRM (VRoid export)",
+    "thumbnail": "/models/avatars/vrm-alpha/thumbnail.png"
   },
   {
-    "id": "yinlin",
-    "name": "Yinlin",
-    "path": "/models/avatars/yinlin/model.vrm",
+    "id": "vrm-beta",
+    "name": "VRM Beta",
+    "path": "/models/avatars/vrm-beta/model.vrm",
     "format": "0.x",
-    "sizeMB": 40.0,
-    "hasExpressions": true,
-    "expressionCount": 18,
-    "authors": "by kurogames",
-    "thumbnail": "/models/avatars/yinlin/thumbnail.png"
-  },
-  {
-    "id": "marionette",
-    "name": "Marionette",
-    "path": "/models/avatars/marionette/model.vrm",
-    "format": "0.x",
-    "sizeMB": 21.6,
-    "hasExpressions": true,
-    "expressionCount": 25,
-    "authors": "Original model provided by miHoYo",
-    "thumbnail": "/models/avatars/marionette/thumbnail.png"
+    "sizeMB": 19.9,
+    "hasExpressions": false,
+    "expressionCount": 0,
+    "authors": "Imported VRM (VRoid export)",
+    "thumbnail": "/models/avatars/vrm-beta/thumbnail.png"
   }
 ]
