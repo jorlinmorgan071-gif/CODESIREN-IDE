@@ -273,13 +273,18 @@ export function pickRandom<T>(pool: readonly T[], exclude?: T): T {
     throw new Error('pickRandom: pool is empty');
   }
   if (pool.length === 1) return pool[0];
-  let candidate = pool[Math.floor(Math.random() * pool.length)];
-  let attempts = 0;
-  while (exclude !== undefined && candidate === exclude && attempts < 4) {
-    candidate = pool[Math.floor(Math.random() * pool.length)];
-    attempts++;
+  // If an exclude is set and other options exist, filter it out so we never
+  // return the excluded value. This is deterministic — the previous 4-retry
+  // loop could exhaust its retries and return the exclude anyway (~5% failure
+  // rate per 50-call test run), which surfaced as a flaky CI failure.
+  let candidates = pool;
+  if (exclude !== undefined) {
+    const filtered = pool.filter((v) => v !== exclude);
+    if (filtered.length > 0) {
+      candidates = filtered;
+    }
   }
-  return candidate;
+  return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
 // Sample an exponentially distributed waiting time (seconds) around a mean.
