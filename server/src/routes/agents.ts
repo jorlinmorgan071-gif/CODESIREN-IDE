@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { v4 as uuid } from 'uuid';
 import { requireAuth } from '../auth/middleware.js';
 import { agentManager } from '../orchestration/agent-manager.js';
+import { DynamicAgent, validateAgentDef, type DynamicAgentDef } from '../agents/dynamic.js';
 import { makeEvent, broadcast } from '../ws/events.js';
 import type { AgentTask, ExecutionMode, TaskPriority, TaskType } from '../types.js';
 import { ProjectAccessError, SessionAccessError, ensureOwnedSession, resolveTenantScope } from '../tenancy/scope.js';
@@ -120,6 +121,36 @@ agentsRouter.post('/:agentId/send', requireAuth, async (req, res) => {
     },
     projectId,
   });
+});
+
+// Phase 4 (item 22): runtime agent registration — POST /api/agents/register.
+// Validates the definition, creates a DynamicAgent, registers it via
+// agentManager.register (immediately routable, no restart). Returns 400 on an
+// invalid def, 409 if the id is already registered.
+agentsRouter.post('/register', requireAuth, (req, res) => {
+  const def = req.body as Partial<DynamicAgentDef>;
+  const validation = validateAgentDef(def);
+  if (!validation.valid) {
+    res.status(400).json({ error: 'Invalid agent definition', issues: validation.issues });
+    return;
+  }
+  if (agentManager.get(def.id as string)) {
+    res.status(409).json({ error: `Agent already registered: ${def.id}` });
+    return;
+  }
+  const agent = new DynamicAgent(def as DynamicAgentDef);
+  agentManager.register(agent);
+  res.json({ ok: true, agent: { id: agent.id, name: agent.name, domain: agent.domain, icon: agent.icon, color: agent.color, runtime: true } });
+});
+
+// Phase 4 (item 22): unregister a runtime agent — DELETE /api/agents/:agentId.
+agentsRouter.delete('/:agentId', requireAuth, (req, res) => {
+  const had = agentManager.unregister(req.params.agentId);
+  if (!had) {
+    res.status(404).json({ error: `Agent not registered: ${req.params.agentId}` });
+    return;
+  }
+  res.json({ ok: true, unregistered: req.params.agentId });
 });
 
 agentsRouter.get('/', requireAuth, (_req, res) => {

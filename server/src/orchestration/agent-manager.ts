@@ -112,6 +112,15 @@ class AgentManager {
     return [...this.agents.values()];
   }
 
+  /** Phase 4 (item 22): unregister a runtime-registered agent. Returns true if
+   * it was present. Boot-loaded agents can also be removed this way, but
+   * callers should usually only remove dynamically-registered ones. */
+  unregister(agentId: string): boolean {
+    const had = this.agents.delete(agentId);
+    if (had) console.log(`[manager] unregistered agent ${agentId}`);
+    return had;
+  }
+
   private getTaskScope(task: AgentTask): SessionScope | undefined {
     const userId = task.context.userId;
     return userId && task.projectId && task.sessionId ? { userId, projectId: task.projectId, sessionId: task.sessionId } : undefined;
