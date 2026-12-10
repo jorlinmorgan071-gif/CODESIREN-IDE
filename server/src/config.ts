@@ -39,7 +39,7 @@ const schema = z.object({
   XIAOMI_API_KEY: z.string().optional(),           // MiMo
   LMSTUDIO_API_KEY: z.string().optional(),        // Local — usually no key
   KILOCODE_API_KEY: z.string().optional(),
-  // Phase 5+ expansion: gateway aggregators + xAI Grok
+  // Phase 5+ expansion: gateway aggregators + xAI Grok + Firecrawl
   EXPERIENTIAL_LABS_API_KEY: z.string().optional(),  // https://api.experientiallabs.ai/v1
   APINEX_API_KEY: z.string().optional(),              // https://api.apinex.bond/v1 (free models)
   XAI_API_KEY: z.string().optional(),                 // https://api.x.ai/v1 (Grok)

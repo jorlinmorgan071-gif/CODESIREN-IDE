@@ -1,0 +1,97 @@
+{
+  "name": "code-siren-desktop",
+  "version": "1.0.0",
+  "description": "Code Siren IDE — native desktop app (Windows .exe + Linux)",
+  "main": "main.js",
+  "author": "Code Siren",
+  "license": "private",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build:win": "electron-builder --win --x64",
+    "build:linux": "electron-builder --linux --x64",
+    "build:mac": "electron-builder --mac --x64",
+    "build:all": "electron-builder --win --linux",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.codesiren.ide",
+    "productName": "Code Siren",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "icon.png",
+      "icon.ico"
+    ],
+    "extraResources": [
+      {
+        "from": "../server/dist",
+        "to": "app/server/dist",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "../server/node_modules",
+        "to": "app/server/node_modules",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "../app/dist",
+        "to": "app/app/dist",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "../server/.env.example",
+        "to": "app/server/.env.example",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "icon": "icon.ico",
+      "artifactName": "CodeSiren-Setup-${version}-win-x64.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Code Siren",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerHeaderIcon": "icon.ico"
+    },
+    "linux": {
+      "target": [
+        { "target": "AppImage", "arch": ["x64"] },
+        { "target": "deb", "arch": ["x64"] }
+      ],
+      "icon": "icon.png",
+      "category": "Development",
+      "artifactName": "CodeSiren-${version}-${arch}.${ext}",
+      "desktop": {
+        "Name": "Code Siren",
+        "Comment": "AI-powered development environment",
+        "Categories": "Development;IDE;",
+        "Terminal": false
+      }
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["x64"] }
+      ],
+      "icon": "icon.png",
+      "category": "public.app-category.developer-tools"
+    }
+  }
+}

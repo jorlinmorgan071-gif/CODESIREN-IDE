@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Epic gradient: electric cyan → royal purple → magenta siren-song -->
+    <linearGradient id="sirenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f0ff"/>
+      <stop offset="45%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#ff2d92"/>
+    </linearGradient>
+    <linearGradient id="sirenGradV" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00f0ff"/>
+      <stop offset="50%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#ff2d92"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#7c3aed" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ff2d92" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="darkBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0a18"/>
+      <stop offset="100%" stop-color="#12122a"/>
+    </linearGradient>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="7" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="strongGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="12" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Dark rounded-square background (app-icon style) -->
+  <rect width="512" height="512" rx="112" fill="url(#darkBg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+
+  <!-- Outer hex ring (geometric / tech feel) -->
+  <polygon points="256,40 432,142 432,370 256,472 80,370 80,142"
+           fill="none" stroke="url(#sirenGrad)" stroke-width="3.5" opacity="0.35"
+           filter="url(#softGlow)"/>
+
+  <!-- Concentric siren sound waves (emanating outward, left side) -->
+  <g filter="url(#softGlow)" opacity="0.85">
+    <path d="M 150 256 Q 120 200 150 144" fill="none" stroke="url(#sirenGradV)" stroke-width="6" stroke-linecap="round"/>
+    <path d="M 128 256 Q 88 200 128 128" fill="none" stroke="url(#sirenGradV)" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+    <path d="M 108 256 Q 60 200 108 116" fill="none" stroke="url(#sirenGradV)" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+  </g>
+  <!-- Concentric siren sound waves (right side — mirrored) -->
+  <g filter="url(#softGlow)" opacity="0.85">
+    <path d="M 362 256 Q 392 200 362 144" fill="none" stroke="url(#sirenGradV)" stroke-width="6" stroke-linecap="round"/>
+    <path d="M 384 256 Q 424 200 384 128" fill="none" stroke="url(#sirenGradV)" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+    <path d="M 404 256 Q 452 200 404 116" fill="none" stroke="url(#sirenGradV)" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+  </g>
+
+  <!-- Central code-bracket siren core: < /> forming a heart/siren shape -->
+  <g filter="url(#strongGlow)">
+    <!-- Left bracket < -->
+    <path d="M 222 200 L 180 256 L 222 312"
+          fill="none" stroke="url(#sirenGrad)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Right bracket > (mirrored, with slash to form />) -->
+    <path d="M 290 200 L 332 256 L 290 312"
+          fill="none" stroke="url(#sirenGrad)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Center slash (the / in />) -->
+    <line x1="280" y1="330" x2="232" y2="182"
+          stroke="url(#sirenGrad)" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+  </g>
+
+  <!-- Siren song spark / starburst at top (the "call") -->
+  <g filter="url(#softGlow)" transform="translate(256,96)">
+    <path d="M 0 -26 L 7 -7 L 26 0 L 7 7 L 0 26 L -7 7 L -26 0 L -7 -7 Z"
+          fill="url(#sirenGrad)" opacity="0.95"/>
+    <circle r="5" fill="#ffffff" opacity="0.9"/>
+  </g>
+
+  <!-- Circuit dots (tech accent along the hex points) -->
+  <g fill="url(#sirenGrad)" filter="url(#softGlow)">
+    <circle cx="256" cy="40" r="5"/>
+    <circle cx="432" cy="142" r="5"/>
+    <circle cx="432" cy="370" r="5"/>
+    <circle cx="256" cy="472" r="5"/>
+    <circle cx="80" cy="370" r="5"/>
+    <circle cx="80" cy="142" r="5"/>
+  </g>
+
+  <!-- Bottom wordmark bar -->
+  <rect x="96" y="440" width="320" height="3" rx="1.5" fill="url(#sirenGrad)" opacity="0.6"/>
+  <text x="256" y="430" text-anchor="middle"
+        font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="34" font-weight="700" letter-spacing="2"
+        fill="url(#sirenGrad)" filter="url(#softGlow)">CODE SIREN</text>
+</svg>
