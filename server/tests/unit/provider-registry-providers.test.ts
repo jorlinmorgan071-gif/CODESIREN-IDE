@@ -20,7 +20,7 @@ import { listProviders } from '../../src/provider-registry/registry.js';
 
 describe('provider-registry/providers (per-category seed files)', () => {
   const cases = [
-    { name: 'llm', fn: seedLlmProviders, expected: 16, category: 'llm' as const },
+    { name: 'llm', fn: seedLlmProviders, expected: 19, category: 'llm' as const },
     { name: 'tts', fn: seedTtsProviders, expected: 11, category: 'tts' as const },
     { name: 'tool', fn: seedToolProviders, expected: 4, category: 'tool' as const },
     { name: 'image-video', fn: seedImageVideoProviders, expected: 5, category: 'image-video' as const },
