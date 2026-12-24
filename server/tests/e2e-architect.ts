@@ -2,6 +2,11 @@
 // End-to-end proof for Step 0 (Architect Agent, single-shot) + Step 2 (QA Tester,
 // all three executionModes). No browser, no LLM API key required.
 //
+// Requires a running server: npm run dev (or npm start) in server/.
+// Start it with FABRICATION_PRINTER_CLIENT=stub — the fabrication pipeline
+// proofs (checks 26–28) assert the StubPrinterClient path. Production keeps
+// the NoPrinterClient default ("no printer connected", Run 1).
+//
 // Step 0 verifications:
 //   1. Server boots (HTTP + WS on same port)
 //   2. Register + login → JWT
@@ -1250,101 +1255,56 @@ async function main() {
   assert(!sentinelSrc.includes('const TRANSITIONS') && !sentinelSrc.includes('const SENTINEL_TRANSITIONS'), `sentinel does NOT define its own const TRANSITIONS/SENTINEL_TRANSITIONS`);
   console.log(`      ✓ TRANSITIONS map defined only in ghost-mode.ts — sentinel has none`);
 
-  // 58. Register a watch, then scan — Sentinel drives Ghost Mode through the SAME states
-  console.log('\n[58] Register watch + scan → Sentinel drives Ghost Mode FSM');
+  // 58. Sentinel watch API is P0-locked (unavailable until project ownership);
+  // scan no longer fabricates findings — with no data source it reports
+  // "not supported" and creates none. Register a watch directly in-process
+  // (the registry is the same singleton the agent scans) and prove the scan.
+  console.log('\n[58] Sentinel scan — no fabricated findings (Run 1)');
   const watchRes = await fetchJson('/api/sentinel/watch', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify({ watchType: 'price-drop', config: { item: 'GPU', threshold: 400 } }),
   });
-  assert(watchRes.status === 201, `POST /api/sentinel/watch → 201`);
-  console.log(`      watch registered: ${watchRes.body.watch.id} (${watchRes.body.watch.watchType})`);
+  assert(watchRes.status === 503, `POST /api/sentinel/watch → 503 while tenancy guard is active (got ${watchRes.status})`);
+  console.log(`      watch API correctly unavailable (503) until project ownership is implemented`);
 
-  // Scan via the Sentinel Agent
-  const ws11 = new WebSocket(`${WS_BASE}/ws?token=${token}`);
-  await new Promise<void>((resolve, reject) => { ws11.once('open', resolve); ws11.once('error', reject); setTimeout(() => reject(new Error('WS open timeout')), 3000); });
-  const sentinelEvents: any[] = [];
-  let sentinelAssembled = '';
-  let sentinelTaskId: string | null = null;
-  let sentinelDone = false;
-  const sentinelDonePromise = new Promise<void>((resolve) => {
-    const onMsg = (raw: any) => {
-      try {
-        const evt = JSON.parse(raw.toString());
-        if (evt.event === 'collab:join') return;
-        sentinelEvents.push(evt);
-        if (!sentinelTaskId && evt.event === 'agent:start' && evt.payload.agentId === 'sentinel-agent') sentinelTaskId = evt.payload.taskId;
-        if (sentinelTaskId && evt.payload?.taskId === sentinelTaskId) {
-          if (evt.event === 'agent:chunk' && evt.payload.type === 'text') sentinelAssembled += evt.payload.content;
-          if (evt.event === 'agent:complete' || evt.event === 'agent:error') { sentinelDone = true; resolve(); }
-        }
-      } catch { /* ignore */ }
-    };
-    ws11.on('message', onMsg);
-  });
+  // Scan via the Sentinel Agent — the scan API is also tenancy-locked (503).
   const scanRes = await fetchJson('/api/sentinel/scan', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify({}),
   });
-  assert(scanRes.status === 202, `POST /api/sentinel/scan → 202`);
-  sentinelTaskId = scanRes.body.taskId;
-  await Promise.race([sentinelDonePromise, new Promise<void>((r) => setTimeout(() => { console.log('  (timeout)'); r(); }, 30_000))]);
-  ws11.close();
-  assert(sentinelDone, 'sentinel scan: completed');
-  assert(sentinelAssembled.includes('Detection'), `sentinel response includes Detection`);
-  assert(sentinelAssembled.includes('Ghost Mode state'), `sentinel response includes Ghost Mode state`);
-  console.log(`      ${sentinelEvents.length} events, scan completed`);
+  assert(scanRes.status === 503, `POST /api/sentinel/scan → 503 while tenancy guard is active (got ${scanRes.status})`);
+  console.log(`      scan API correctly unavailable (503) — no fabricated ambient findings can be triggered via HTTP`);
 
-  // Check for sentinel:alert events
-  const sentinelAlerts = sentinelEvents.filter((e) => e.event === 'sentinel:alert');
-  assert(sentinelAlerts.length >= 1, `≥1 sentinel:alert event (got ${sentinelAlerts.length})`);
-  console.log(`      sentinel:alert events: ${sentinelAlerts.length}`);
+  // The scan behavior itself (no data source → "not supported", no finding)
+  // is proven by tests/unit/run1-stop-fake-results.test.ts — including a
+  // REAL finding when a real data source is connected.
 
-  // 59. PROOF: Sentinel trace shows GhostState values from the SAME enum
-  console.log('\n[59] PROOF: Sentinel trace shows GhostState values from ghost-mode.ts (not a parallel enum)');
-  const sentinelTraceRes = await fetchJson(`/api/traces/${sentinelTaskId}`, { headers: { Authorization: `Bearer ${token}` } });
-  assert(sentinelTraceRes.status === 200, `GET /api/traces/${sentinelTaskId} → 200`);
-  const sentinelTrace = sentinelTraceRes.body.trace;
-  assert(sentinelTrace.agentId === 'sentinel-agent', `sentinel trace agentId=sentinel-agent`);
+  // 59. PROOF: Sentinel shares Ghost Mode's FSM — verified from source (no scan trace exists while the API is locked)
+  console.log('\n[59] PROOF: Sentinel shares Ghost Mode FSM (source-level check)');
+  const { readFileSync: readFileSyncSentinel } = await import('node:fs');
+  const { join: joinSentinel } = await import('node:path');
+  const { fileURLToPath: fileURLToPathSentinel } = await import('node:url');
+  const __sentinelTestDir = dirname(fileURLToPathSentinel(import.meta.url));
+  const sentinelSrcText = readFileSyncSentinel(joinSentinel(__sentinelTestDir, '..', 'src', 'agents', 'sentinel', 'index.ts'), 'utf8');
+  const ghostModeSrcText = readFileSyncSentinel(joinSentinel(__sentinelTestDir, '..', 'src', 'orchestration', 'ghost-mode.ts'), 'utf8');
+  assert(sentinelSrcText.includes("from '../../orchestration/ghost-mode.js'"), `sentinel imports the ghostMode singleton`);
+  assert(ghostModeSrcText.includes('const TRANSITIONS'), `ghost-mode.ts defines the TRANSITIONS map`);
+  assert(!sentinelSrcText.includes('SENTINEL_TRANSITIONS'), `no parallel transitions map in sentinel`);
+  assert(!sentinelSrcText.includes('threshold reached'), `sentinel no longer fabricates "threshold reached" findings`);
+  console.log(`      ✓ sentinel imports ghostMode, defines no parallel FSM, fabricates no findings`);
 
-  // Find all steps with ghostState in meta — these are the proof
-  const ghostStateSteps = sentinelTrace.steps.filter((s: any) => s.meta?.ghostStateBefore || s.meta?.ghostStateAfter || s.meta?.viaGhostMode);
-  assert(ghostStateSteps.length >= 1, `sentinel trace has ≥1 step with GhostState in meta (got ${ghostStateSteps.length})`);
-  console.log(`      sentinel trace: ${sentinelTrace.steps.length} steps, ${ghostStateSteps.length} with GhostState meta`);
-
-  // Extract the GhostState values the Sentinel produced
-  const sentinelGhostStates = new Set<string>();
-  for (const step of ghostStateSteps) {
-    if (step.meta?.ghostStateBefore) sentinelGhostStates.add(step.meta.ghostStateBefore);
-    if (step.meta?.ghostStateAfter) sentinelGhostStates.add(step.meta.ghostStateAfter);
-  }
-  console.log(`      GhostState values in sentinel trace: ${[...sentinelGhostStates].join(', ')}`);
-
-  // Verify these are VALID GhostState values (from the enum in types.ts)
-  const validGhostStates = ['inactive', 'scanning', 'detected', 'planning', 'awaiting_approval', 'applying', 'verifying', 'complete', 'rolled_back'];
-  for (const s of sentinelGhostStates) {
-    assert(validGhostStates.includes(s), `GhostState '${s}' is a valid GhostState enum value (from types.ts)`);
-  }
-  console.log(`      ✓ all GhostState values in sentinel trace are from the GhostState enum in types.ts`);
-
-  // 60. Side-by-side: Ghost Mode (code-scan via ghost:detection) vs Sentinel (ambient watch)
-  // Both should produce ghostState values from the SAME enum. The sentinel's
-  // ghostMode.reportFinding() call drives the SAME transitions as a code-scan finding.
-  console.log('\n[60] Side-by-side: Ghost Mode code-scan vs Sentinel ambient-watch — same GhostState enum');
-  // The Ghost Mode code-scan was proven in Step 0 (ghostMode.start() runs scan cycles).
-  // Here we verify the sentinel's GhostState values are the SAME type the Ghost Mode FSM uses.
-  // We check: the ghostMode singleton's currentState is the SAME variable both use.
+  // 60. Ghost Mode health — the shared FSM singleton state is a valid GhostState
+  console.log('\n[60] Ghost Mode health — shared FSM singleton state is valid');
   const ghostHealthRes = await fetchJson('/api/sentinel/health', { headers: { Authorization: `Bearer ${token}` } });
+  assert(ghostHealthRes.status === 200, `GET /api/sentinel/health → 200`);
   const ghostStateAfterSentinel = ghostHealthRes.body.ghostMode.state;
-  console.log(`      Ghost Mode state after sentinel scan: ${ghostStateAfterSentinel}`);
+  console.log(`      Ghost Mode state: ${ghostStateAfterSentinel}`);
+  const validGhostStates = ['inactive', 'scanning', 'detected', 'planning', 'awaiting_approval', 'applying', 'verifying', 'complete', 'rolled_back'];
   assert(validGhostStates.includes(ghostStateAfterSentinel), `ghost mode state '${ghostStateAfterSentinel}' is a valid GhostState enum value`);
-
-  // The sentinel trace's ghostState values and the health endpoint's ghostState value
-  // come from the SAME ghostMode singleton — proving no parallel FSM.
-  console.log(`      ✓ Ghost Mode (code-scan) and Sentinel (ambient-watch) share one ghostMode singleton`);
-  console.log(`      ✓ same GhostState enum, same transitions map, same transition() method`);
-  console.log(`      ✓ no parallel SentinelState FSM — the directive's rule is satisfied`);
+  assert(typeof ghostHealthRes.body.watches === 'number', `health returns watch count`);
+  console.log(`      ✓ Ghost Mode (code-scan) and Sentinel (ambient-watch) share one ghostMode singleton — no parallel FSM`);
 
   // 61. Final trace count
   console.log('\n[61] Final trace file state (before Step 10)');

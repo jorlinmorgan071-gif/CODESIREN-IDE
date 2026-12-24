@@ -252,7 +252,9 @@ export async function sliceAndPrint(
   if (!printerId) {
     const printers = await discoverPrinters(traceId);
     if (printers.length === 0) {
-      return { success: false, error: 'No printers discovered' };
+      // Run 1 — surface the real condition: the active PrinterClient has no
+      // printers (NoPrinterClient in production until a real client is wired).
+      return { success: false, error: 'no printer connected' };
     }
     printer = printers[0];  // pick first available
     printerId = printer.id;

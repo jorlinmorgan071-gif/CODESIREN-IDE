@@ -234,12 +234,45 @@ export class StubPrinterClient implements PrinterClient {
   }
 }
 
-// ── Dependency injection ─────────────────────────────────────────────────
-// The active PrinterClient. Defaults to StubPrinterClient. At deployment time,
-// swap this for a real implementation (MoonrakerPrinterClient etc.) — the
-// Fabrication Agent and printer.ts call through the interface, never directly.
+// ── NoPrinterClient (production default — Run 1: stop fake results) ──────
+// The active client when no real printer integration is configured. It
+// reports the truth: no printer connected. Nothing in the fabrication
+// pipeline may report a successful discovery/slice/print against this
+// client. StubPrinterClient stays available for tests (and for local
+// development via setPrinterClient), but is NOT the default.
 
-let activePrinterClient: PrinterClient = new StubPrinterClient();
+export class NoPrinterClient implements PrinterClient {
+  readonly implementation = 'none';
+
+  async discoverPrinters(): Promise<Printer[]> {
+    return [];
+  }
+
+  async slice(_stlPath: string, _printerName: string): Promise<SliceResult> {
+    return { success: false, error: 'no printer connected' };
+  }
+
+  async submitPrint(_gcodePath: string, _printerId: string): Promise<PrintSubmission> {
+    return { success: false, error: 'no printer connected' };
+  }
+
+  async getPrintStatus(printerId: string): Promise<PrintStatus> {
+    return { printerId, state: 'error', progressPercent: 0 };
+  }
+}
+
+// ── Dependency injection ─────────────────────────────────────────────────
+// The active PrinterClient. Production default: NoPrinterClient — until a
+// real implementation (MoonrakerPrinterClient, OctoPrintPrinterClient,
+// PrusaLinkPrinterClient …) is injected via setPrinterClient, the
+// fabrication pipeline honestly reports "no printer connected".
+// Tests that need the stub opt in explicitly via
+// FABRICATION_PRINTER_CLIENT=stub (e2e-architect does this) or call
+// setPrinterClient(new StubPrinterClient()) directly.
+
+let activePrinterClient: PrinterClient = process.env.FABRICATION_PRINTER_CLIENT === 'stub'
+  ? new StubPrinterClient()
+  : new NoPrinterClient();
 
 export function getPrinterClient(): PrinterClient {
   return activePrinterClient;

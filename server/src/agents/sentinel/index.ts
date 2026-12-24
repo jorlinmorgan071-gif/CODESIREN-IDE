@@ -79,6 +79,40 @@ export function removeWatch(id: string): boolean {
   return watches.delete(id);
 }
 
+// ── Data sources (Run 1 — stop fake results) ────────────────────────────
+// A watch type only produces findings when a REAL data source is connected
+// for it. With no source, the scan reports "not supported" and creates NO
+// finding — never a fabricated "threshold reached".
+//
+// A data source reads actual data (prices, calendar, inbox counters, …) and
+// decides whether the watch's condition is met. Returning null or
+// triggered:false means "checked, nothing to report".
+
+export interface SentinelDataResult {
+  triggered: boolean;
+  severity: 'low' | 'medium' | 'high';
+  description: string;
+  data?: Record<string, unknown>;
+}
+
+export type SentinelDataSource = (watch: SentinelWatch) => Promise<SentinelDataResult | null>;
+
+const dataSources = new Map<string, SentinelDataSource>();
+
+export function setSentinelDataSource(watchType: string, source?: SentinelDataSource): void {
+  if (source) {
+    dataSources.set(watchType, source);
+    console.log(`[sentinel] data source connected for watch type "${watchType}"`);
+  } else {
+    dataSources.delete(watchType);
+    console.log(`[sentinel] data source disconnected for watch type "${watchType}"`);
+  }
+}
+
+export function listConnectedWatchTypes(): string[] {
+  return [...dataSources.keys()];
+}
+
 // ── SentinelAgent ────────────────────────────────────────────────────────
 
 const SYSTEM_PROMPT = `${UNIFIED_PERSONA}\n\nYou are the Sentinel Agent of Zero Two: Code Siren.
@@ -150,14 +184,33 @@ export class SentinelAgent extends IAgent {
       for (const [watchId, watch] of watches) {
         if (signal.aborted) { yield { type: 'done', content: '(aborted)' }; return; }
 
-        // Simulate detecting a finding for each watch (stub — real impl would
-        // check actual data sources: prices, calendars, inboxes, etc.)
+        // Run 1 — stop fake results: a finding is only created when a REAL
+        // data source is connected for this watch type AND it reports the
+        // condition met. No source → "not supported", no finding. Source
+        // says no → nothing to report.
+        const source = dataSources.get(watch.watchType);
+        if (!source) {
+          yield { type: 'text', content: `[sentinel] Watch "${watch.watchType}" (${watchId}): not supported — no data source connected, skipping (no finding)\n` };
+          continue;
+        }
+
+        let dataResult: SentinelDataResult | null = null;
+        try {
+          dataResult = await source(watch);
+        } catch (err: any) {
+          yield { type: 'text', content: `[sentinel] Watch "${watch.watchType}" (${watchId}): data source failed (${err.message}) — no finding\n` };
+          continue;
+        }
+        if (!dataResult || !dataResult.triggered) {
+          continue;  // checked, nothing to report — no fabricated findings
+        }
+
         const finding: SentinelFinding = {
           watchId,
           watchType: watch.watchType,
-          severity: 'medium',
-          description: `Watch "${watch.watchType}" triggered: threshold reached`,
-          data: watch.config,
+          severity: dataResult.severity,
+          description: dataResult.description,
+          data: dataResult.data ?? watch.config,
         };
         findings.push(finding);
 
