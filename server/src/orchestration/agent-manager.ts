@@ -31,6 +31,7 @@ import { contextManager } from '../context/manager.js';
 import { ensureOwnedSession, type SessionScope, type TenantScope } from '../tenancy/scope.js';
 import { iterateWithTenantScope } from '../tenancy/execution-scope.js';
 import { resolveWorkspace } from '../workspace/service.js';
+import { checkpointRecorder, iterateWithCheckpointTaskId } from './checkpoint-hooks.js';
 
 class AgentManager {
   private agents = new Map<string, IAgent>();
@@ -219,6 +220,9 @@ class AgentManager {
       input: task.description,
       scope,
     });
+    // Run 2 — central checkpointing (ONE place, every agent): begin the
+    // task checkpoint. Per-tool steps are recorded from toolRegistry.execute.
+    checkpointRecorder.beginTask(task.id, agent.id, task.description);
     if (task.context.capabilityEvidence && task.context.capability) {
       const evidence = task.context.capabilityEvidence;
       addToolResult(task.id, {
@@ -334,7 +338,13 @@ class AgentManager {
 
     try {
       let lastProgressEmit = 0;
-      for await (const chunk of iterateWithTenantScope(scope, agent.execute(task, abort.signal))) {
+      let errored = false;
+      let errorMessage = '';
+      // Run 2 — the task's generator (and every tool call inside it) runs
+      // with this taskId as the active checkpoint context, so the ONE
+      // toolRegistry.execute() site can checkpoint without per-strategy edits.
+      for await (const chunk of iterateWithCheckpointTaskId(task.id,
+        iterateWithTenantScope(scope, agent.execute(task, abort.signal)))) {
         // agent:chunk — PDF Section 13
         broadcast(makeEvent('agent:chunk', {
           agentId: agent.id,
@@ -363,23 +373,40 @@ class AgentManager {
           // Agent reported an error — update trust score (PDF Section 20 pattern)
           agent.updateTrustScore('failure', 0);
           setOutcome(task.id, 'error', chunk.content);
+          // Run 2 — checkpoint: agent-reported error ends the run mid-task;
+          // preserve progress for resume.
+          checkpointRecorder.markInterrupted(task.id);
+          errored = true;
+          errorMessage = chunk.content;
           break;
         }
       }
 
-      // agent:complete
-      broadcast(makeEvent('agent:complete', {
-        agentId: agent.id,
-        taskId: task.id,
-        result: 'ok',
-        duration: Date.now() - task.createdAt,
-      }, scope));
+      if (errored) {
+        broadcast(makeEvent('agent:error', {
+          agentId: agent.id,
+          taskId: task.id,
+          error: errorMessage,
+          recoverable: true,
+        }, scope));
+        completeTrace(task.id, `(error: ${errorMessage})`);
+      } else {
+        // agent:complete
+        broadcast(makeEvent('agent:complete', {
+          agentId: agent.id,
+          taskId: task.id,
+          result: 'ok',
+          duration: Date.now() - task.createdAt,
+        }, scope));
 
-      // Complete the trace (persists to .traces/runs.jsonl)
-      completeTrace(task.id, '(trace captured)');
+        // Complete the trace (persists to .traces/runs.jsonl)
+        completeTrace(task.id, '(trace captured)');
+        // Run 2 — checkpoint: task completed
+        checkpointRecorder.completeTask(task.id);
 
-      // Trust score up on success
-      agent.updateTrustScore('success', 0.9);
+        // Trust score up on success
+        agent.updateTrustScore('success', 0.9);
+      }
     } catch (err: any) {
       broadcast(makeEvent('agent:error', {
         agentId: agent.id,
@@ -390,6 +417,9 @@ class AgentManager {
       agent.updateTrustScore('failure', 0);
       setOutcome(task.id, 'error', err.message);
       completeTrace(task.id, `(error: ${err.message})`);
+      // Run 2 — checkpoint: the run died mid-task; preserve progress so a
+      // resume can pick up from the last succeeded step.
+      checkpointRecorder.markInterrupted(task.id);
     } finally {
       this.activeTasks.delete(task.id);
       broadcast(makeEvent('agent:status', {
@@ -567,8 +597,12 @@ class AgentManager {
     const filesTouched = new Set<string>();
     let error: string | null = null;
 
+    // Run 2 — central checkpointing for the relay path too (same ONE hub).
+    checkpointRecorder.beginTask(task.id, agent.id, task.description);
+
     try {
-      for await (const chunk of iterateWithTenantScope(scope, agent.execute(task, abort.signal))) {
+      for await (const chunk of iterateWithCheckpointTaskId(task.id,
+        iterateWithTenantScope(scope, agent.execute(task, abort.signal)))) {
         broadcast(makeEvent('agent:chunk', {
           agentId: agent.id,
           taskId: task.id,
@@ -588,6 +622,7 @@ class AgentManager {
           error = chunk.content;
           agent.updateTrustScore('failure', 0);
           setOutcome(task.id, 'error', chunk.content);
+          checkpointRecorder.markInterrupted(task.id);
           break;
         }
       }
@@ -600,6 +635,11 @@ class AgentManager {
         duration: Date.now() - task.createdAt,
       }, scope));
       completeTrace(task.id, error ? `(error: ${error})` : '(relay trace captured)');
+      if (error) {
+        checkpointRecorder.markInterrupted(task.id);
+      } else {
+        checkpointRecorder.completeTask(task.id);
+      }
       if (!error) agent.updateTrustScore('success', 0.9);
     } catch (err: any) {
       error = err.message;
@@ -613,6 +653,7 @@ class AgentManager {
       agent.updateTrustScore('failure', 0);
       setOutcome(task.id, 'error', err.message);
       completeTrace(task.id, `(error: ${err.message})`);
+      checkpointRecorder.markInterrupted(task.id);
     } finally {
       this.activeTasks.delete(task.id);
       broadcast(makeEvent('agent:status', {

@@ -7,6 +7,7 @@
 // land in Step 3+ alongside the Skills Vault.
 
 import { requestExternalHttp } from '../../security/egress-policy.js';
+import { checkpointRecorder, getActiveCheckpointTaskId } from '../../orchestration/checkpoint-hooks.js';
 
 export interface ToolSpec {
   name: string;
@@ -62,15 +63,33 @@ class ToolRegistry {
   }
 
   async execute(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+    // Run 2 — every tool execution is checkpointed in ONE place. The
+    // active task id travels via AsyncLocalStorage so react/codeact/
+    // skills/research all get checkpoints without copying logic.
+    const taskId = getActiveCheckpointTaskId();
+    const stepId = taskId ? checkpointRecorder.nextStep(taskId) : null;
+    if (taskId && stepId) {
+      checkpointRecorder.toolCall(taskId, stepId, name, args);
+    }
     const tool = this.tools.get(name);
+    let result: ToolResult;
     if (!tool) {
-      return {
+      result = {
         name,
         content: `Unknown tool: ${name}`,
         success: false,
       };
+    } else {
+      result = await this.executeScoped(tool, args);
     }
-    return this.executeScoped(tool, args);
+    if (taskId && stepId) {
+      checkpointRecorder.toolResult(taskId, stepId, {
+        content: result.content,
+        success: result.success,
+        changedFiles: Array.isArray(result.meta?.changedFiles) ? result.meta.changedFiles as string[] : undefined,
+      });
+    }
+    return result;
   }
 
   /**

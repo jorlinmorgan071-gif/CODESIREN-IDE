@@ -19,7 +19,7 @@
 // Storage: JSON file at server/.task-states/<taskId>.json
 // One file per task — simple, debuggable, no DB dependency.
 
-import { writeFileSync, readFileSync, existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { StepStatus } from '../observability/traces.js';
@@ -60,6 +60,14 @@ export interface TaskStep {
     output?: string;
     timestamp: number;
   };
+  /** Run 2 — checkpoint fields (recorded centrally from toolRegistry.execute) */
+  /** Tool that executed this step, if the step was a tool call */
+  tool?: string;
+  /** Arguments passed to the tool (secrets never included — args are the
+   *  model-visible payload, and tool results only carry meta.changedFiles) */
+  arguments?: Record<string, unknown>;
+  /** Truncated tool result content */
+  result?: string;
 }
 
 export type TaskStateStatus = 'not-started' | 'in-progress' | 'completed' | 'interrupted' | 'failed';
@@ -337,11 +345,34 @@ export function listTaskStates(): TaskState[] {
 
 // ── Internal: persist to disk ───────────────────────────────────────────
 
+/**
+ * Atomic persist (Run 2): write to a temp file in the same directory, then
+ * rename over the target. A crash mid-write can never leave a partial JSON
+ * state file — readers see either the old state or the new one, never a
+ * truncated mix. Same-directory rename is atomic on POSIX and Windows.
+ */
 function persistState(state: TaskState): void {
   const path = statePath(state.taskId);
+  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
   try {
-    writeFileSync(path, JSON.stringify(state, null, 2), 'utf8');
+    writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
+    renameSync(tmp, path);
   } catch (err) {
     console.error(`[task-state] failed to persist state for ${state.taskId}:`, err);
+    try { if (existsSync(tmp)) unlinkSync(tmp); } catch { /* best effort */ }
   }
+}
+
+// Run 2 — exported for checkpoint-hooks.ts (the ONE checkpoint hub). These
+// stay internal-only APIs for the orchestration layer; tests use the
+// initTaskState/… public surface.
+
+/** Does a state file exist for this task? */
+export function stateExists(taskId: string): boolean {
+  return existsSync(statePath(taskId));
+}
+
+/** Persist an already-loaded (and possibly checkpoint-extended) state. */
+export function persistStateExport(state: TaskState): void {
+  persistState(state);
 }
