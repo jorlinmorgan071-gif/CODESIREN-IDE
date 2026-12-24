@@ -7,7 +7,7 @@
 import React, { useState, memo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Copy, Share2, ThumbsUp, ThumbsDown, Volume2, RefreshCw,
+  Copy, Share2, Volume2, RefreshCw,
   ChevronDown, Check, ArrowRight, User, Bot,
 } from 'lucide-react';
 import { TypewriterText, ShimmerText } from './text-animations';
@@ -39,8 +39,6 @@ interface ChatBubbleProps {
   onCopy?: (content: string) => void;
   onShare?: (content: string) => void;
   onSpeak?: (content: string) => void;
-  onThumbsUp?: () => void;
-  onThumbsDown?: () => void;
 }
 
 // ── Helper: parse code blocks from content ───────────────────────────────
@@ -171,24 +169,23 @@ function ThinkingPanel({
 // ── Action icon row ──────────────────────────────────────────────────────
 
 function ActionRow({
-  onCopy, onShare, onSpeak, onRegenerate, onThumbsUp, onThumbsDown,
+  onCopy, onShare, onSpeak, onRegenerate,
 }: {
   onCopy?: () => void;
   onShare?: () => void;
   onSpeak?: () => void;
   onRegenerate?: () => void;
-  onThumbsUp?: () => void;
-  onThumbsDown?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
 
+  // Run 6 — only actions with real handlers render. Copy is wired below;
+  // Share/Listen/Regenerate render when the parent passes a handler.
+  // Good/Bad (thumbs) were removed: no feedback backend exists yet.
   const actions = [
     { icon: copied ? Check : Copy, label: 'Copy', onClick: () => { onCopy?.(); setCopied(true); setTimeout(() => setCopied(false), 2000); } },
-    { icon: Share2, label: 'Share', onClick: onShare },
-    { icon: ThumbsUp, label: 'Good', onClick: onThumbsUp },
-    { icon: ThumbsDown, label: 'Bad', onClick: onThumbsDown },
-    { icon: Volume2, label: 'Listen', onClick: onSpeak },
-    { icon: RefreshCw, label: 'Regenerate', onClick: onRegenerate },
+    ...(onShare ? [{ icon: Share2, label: 'Share', onClick: onShare }] : []),
+    ...(onSpeak ? [{ icon: Volume2, label: 'Listen', onClick: onSpeak }] : []),
+    ...(onRegenerate ? [{ icon: RefreshCw, label: 'Regenerate', onClick: onRegenerate }] : []),
   ];
 
   return (
@@ -221,8 +218,6 @@ export const ChatBubble = memo(function ChatBubble({
   onCopy,
   onShare,
   onSpeak,
-  onThumbsUp,
-  onThumbsDown,
 }: ChatBubbleProps) {
   const isUser = message.role === 'user';
   const isAssistant = message.role === 'assistant';
@@ -328,8 +323,6 @@ export const ChatBubble = memo(function ChatBubble({
             onShare={() => onShare?.(message.content)}
             onSpeak={() => onSpeak?.(message.content)}
             onRegenerate={onRegenerate}
-            onThumbsUp={onThumbsUp}
-            onThumbsDown={onThumbsDown}
           />
         )}
 

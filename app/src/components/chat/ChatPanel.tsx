@@ -326,6 +326,31 @@ export function ChatPanel() {
     }
   }, [messages, handleSend]);
 
+  // ── Share a message (Run 6 — was a dead button, now wired) ───────────
+  // Uses the Web Share API when available; falls back to copying the
+  // message to the clipboard with a notification (identical to Copy, but
+  // explicitly surfaced so the Share button never silently does nothing).
+  const handleShare = useCallback(async (content: string) => {
+    const text = content.slice(0, 2000);
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'Code Siren chat', text });
+        return;
+      } catch (err: unknown) {
+        // User cancelled the share sheet (AbortError) — not an error.
+        if (err instanceof Error && err.name === 'AbortError') return;
+        // Fall through to clipboard fallback on real failures.
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      addNotification('success', 'Copied to clipboard', 'Sharing is not available here, so the message was copied instead.');
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      addNotification('error', 'Share failed', errorMsg);
+    }
+  }, [addNotification]);
+
   // ── Start Project (directive Section 2.1) ─────────────────────────────
   // Calls POST /api/orchestrator/plan with the current sessionId. The
   // orchestrator reads the chat history, produces a structured build plan,
@@ -503,6 +528,7 @@ export function ChatPanel() {
             onFollowUpClick={handleFollowUp}
             onRegenerate={handleRegenerate}
             onCopy={(content) => navigator.clipboard.writeText(content)}
+            onShare={handleShare}
             onSpeak={handleSpeak}
           />
         ))}

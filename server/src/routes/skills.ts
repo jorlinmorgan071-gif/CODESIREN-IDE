@@ -5,6 +5,7 @@
 //   POST   /api/skills/:name/invoke     invoke a skill by name with input context
 //   DELETE /api/skills/:name            uninstall a skill
 //   POST   /api/skills/discover         mine runs.jsonl for recurring tool sequences
+//   POST   /api/skills/create           author a NEW skill from a description (LLM)
 //
 // All routes use requireAuth. All actions are also available through the
 // Skills Vault Agent via AgentManager.send() — the route is a thin convenience layer.
@@ -14,6 +15,7 @@ import { z } from 'zod';
 import { requireAuth } from '../auth/middleware.js';
 import { agentManager } from '../orchestration/agent-manager.js';
 import { ExtensionAgent, type ExtensionAction } from '../agents/extension/index.js';
+import { createSkillFromDescription } from '../skills/creator.js';
 
 export const skillsRouter = Router();
 
@@ -117,6 +119,37 @@ skillsRouter.post('/discover', requireAuth, async (req, res) => {
   }
   const result = await ext.handleAction({ kind: 'discover', config: parsed.data });
   res.json(result);
+});
+
+// ── Run 6 — agent-authored skills (creator.ts wired in, was test-only) ──
+// POST /api/skills/create   { description: "..." }
+// Generates a skill manifest from a natural-language description via the
+// Model Router, validates it, installs it, and returns the manifest +
+// SKILL.md + TOML. This is the production path for skills/creator.ts,
+// which previously had no caller outside its own test.
+const createSkillSchema = z.object({
+  description: z.string().min(1).max(2000),
+});
+
+skillsRouter.post('/create', requireAuth, async (req, res) => {
+  const parsed = createSkillSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid input', issues: parsed.error.issues });
+    return;
+  }
+  try {
+    const authored = await createSkillFromDescription(parsed.data.description);
+    res.status(201).json({
+      installed: true,
+      manifest: authored.manifest,
+      skillMd: authored.skillMd,
+      toml: authored.toml,
+    });
+  } catch (err: any) {
+    // Invalid generated manifest (model output) or install failure — report
+    // honestly with the validation issues.
+    res.status(422).json({ error: 'Skill creation failed', reason: err.message });
+  }
 });
 
 // ── Import skills from GitHub repos ────────────────────────────────────

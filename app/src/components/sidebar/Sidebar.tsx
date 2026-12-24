@@ -1,24 +1,26 @@
 // app/src/components/sidebar/Sidebar.tsx
 // Section 10 — Sidebar: collapse/expand, chat history with search,
-// discover news feed (card-stack), images gallery, artifacts, recent chats,
-// projects, settings. Single clickable logo toggles between icon rail and expanded panel.
+// images gallery, artifacts, recent chats, projects, settings. Single
+// clickable logo toggles between icon rail and expanded panel.
 // All colors theme-token driven.
+// (Run 6 — the Discover "Coming Soon" placeholder section was removed:
+// no real news source is wired, so per the no-dead-buttons rule it is
+// hidden until one exists.)
 
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search, Plus, ChevronLeft, Trash2, Edit3,
-  Image as ImageIcon, FileText, Newspaper, Clock, Folder, Settings as SettingsIcon,
+  Image as ImageIcon, FileText, Clock, Folder, Settings as SettingsIcon,
   MessageSquare, X, Download, Hammer,
 } from 'lucide-react';
 import { useApp } from '@/store/AppContext';
 import { useRelay } from '@/store/RelayContext';
-import { CardStack, type CardStackItem } from '@/components/ui/card-stack';
 import { filterChatSessions, getRecentChats } from './chat-list-utils';
 
 // ── Types ────────────────────────────────────────────────────────────────
 
-type SidebarSection = 'main' | 'history' | 'discover' | 'images' | 'artifacts' | 'recent' | 'projects' | 'settings' | 'builds';
+type SidebarSection = 'main' | 'history' | 'images' | 'artifacts' | 'recent' | 'projects' | 'settings' | 'builds';
 
 interface SidebarProps {
   expanded: boolean;
@@ -28,12 +30,6 @@ interface SidebarProps {
   onNewChat: () => void;
   onSelectChat: (chatId: string) => void;
 }
-
-// ── Placeholder news data for Discover ───────────────────────────────────
-
-const DISCOVER_ITEMS: CardStackItem[] = [
-  { id: 1, title: 'Discover — Coming Soon', description: 'Live tech and AI news will appear here in a future update.', tag: 'Coming Soon' },
-];
 
 // ── Main Sidebar component ───────────────────────────────────────────────
 
@@ -79,7 +75,7 @@ export function Sidebar({ expanded, onToggle, onNavigate, onOpenSettings, onNewC
         {/* Quick nav icons */}
         {[
           { icon: MessageSquare, label: 'Chat', action: () => onNavigate('chat') },
-          { icon: Newspaper, label: 'Discover', action: () => { onToggle(); setSection('discover'); } },
+          { icon: MessageSquare, label: 'Chat History', action: () => { onToggle(); setSection('history'); } },
           { icon: ImageIcon, label: 'Images', action: () => { onToggle(); setSection('images'); } },
           { icon: FileText, label: 'Artifacts', action: () => { onToggle(); setSection('artifacts'); } },
           { icon: Clock, label: 'Recent', action: () => { onToggle(); setSection('recent'); } },
@@ -165,7 +161,6 @@ export function Sidebar({ expanded, onToggle, onNavigate, onOpenSettings, onNewC
               {/* Section links */}
               {[
                 { icon: MessageSquare, label: 'Chat History', section: 'history' as SidebarSection },
-                { icon: Newspaper, label: 'Discover', section: 'discover' as SidebarSection },
                 { icon: ImageIcon, label: 'Images', section: 'images' as SidebarSection },
                 { icon: FileText, label: 'Artifacts', section: 'artifacts' as SidebarSection },
                 { icon: Clock, label: 'Recent Chats', section: 'recent' as SidebarSection },
@@ -262,25 +257,8 @@ export function Sidebar({ expanded, onToggle, onNavigate, onOpenSettings, onNewC
             </div>
           )}
 
-          {/* ── Discover section (card-stack news feed) ──────────────── */}
-          {section === 'discover' && (
-            <div className="overflow-hidden">
-              <div className="text-[11px] font-semibold mb-3" style={{ color: 'var(--bright-silver)' }}>
-                Discover
-              </div>
-              <div className="overflow-y-auto" style={{ maxHeight: 'calc(100vh - 200px)' }}>
-                <CardStack
-                  items={DISCOVER_ITEMS}
-                  cardWidth={220}
-                  cardHeight={160}
-                  autoAdvance
-                  intervalMs={4000}
-                  pauseOnHover
-                  showDots
-                />
-              </div>
-            </div>
-          )}
+          {/* ── Discover section removed (Run 6) — no real news source is
+              wired; restore it together with a live feed, not a placeholder */}
 
           {/* ── Images section ───────────────────────────────────────── */}
           {section === 'images' && (

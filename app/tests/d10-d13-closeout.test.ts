@@ -16,7 +16,7 @@
 // This is brittle by design (any future regression that re-introduces the
 // fake behavior will fail the test).
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -25,7 +25,8 @@ const titleBarSource = readFileSync(resolve(process.cwd(), 'src/components/layou
 const statusBarSource = readFileSync(resolve(process.cwd(), 'src/components/layout/StatusBar.tsx'), 'utf8');
 const agentPanelSource = readFileSync(resolve(process.cwd(), 'src/components/modals/AgentPanel.tsx'), 'utf8');
 const appContextSource = readFileSync(resolve(process.cwd(), 'src/store/AppContext.tsx'), 'utf8');
-const demoDataSource = readFileSync(resolve(process.cwd(), 'src/store/demoData.ts'), 'utf8');
+// Run 6 — demoData.ts was deleted entirely; the test now asserts absence.
+const demoDataPath = resolve(process.cwd(), 'src/store/demoData.ts');
 const apiSource = readFileSync(resolve(process.cwd(), 'src/lib/api.ts'), 'utf8');
 const typesSource = readFileSync(resolve(process.cwd(), 'src/types/index.ts'), 'utf8');
 
@@ -65,14 +66,13 @@ describe('D10 #2 — fake terminal output no longer rendered', () => {
   });
 
   it('sampleTerminalSessions is now empty (no fabricated npm/git/vite output)', () => {
-    // The export is kept (AppContext initialState references it), but it
-    // must be an empty array — not the 2 fake sessions with fabricated
-    // `npm install` / `git status` / `npm run dev` / `console.log` output.
-    expect(demoDataSource).toContain('sampleTerminalSessions: TerminalSession[] = []');
-    // Specifically must NOT contain the fabricated output strings.
-    expect(demoDataSource).not.toContain('added 42 packages in 3.2s');
-    expect(demoDataSource).not.toContain('VITE v5.0.0 ready in 420 ms');
-    expect(demoDataSource).not.toContain('Hello from Zero Two');
+    // Run 6 — the strongest form of this guarantee: demoData.ts (the file
+    // that held the 2 fake sessions with fabricated `npm install` /
+    // `git status` / `npm run dev` / `console.log` output) no longer
+    // exists, and AppContext does not reference it.
+    expect(existsSync(demoDataPath)).toBe(false);
+    expect(appContextSource).not.toContain('sampleTerminalSessions');
+    expect(appContextSource).not.toContain('demoData');
   });
 });
 
