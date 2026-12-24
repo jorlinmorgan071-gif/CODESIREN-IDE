@@ -9,9 +9,12 @@
 import type { AgentChunk, AgentTask, RouterMessage } from '../../types.js';
 import type { InferenceEngine } from '../model-router.js';
 import { LoopGuard } from '../loop-guard.js';
-import { formatToolCatalog, toolRegistry, type ToolResult } from '../../agents/_shared/tool-registry.js';
+import { formatToolCatalog, coreTools, toolRegistry, type ToolResult } from '../../agents/_shared/tool-registry.js';
 import { checkToolPolicy } from '../tool-policy.js';
 import { addStep, incrementTurn, addToolResult, setOutcome } from '../../observability/traces.js';
+// Run 5 — the ONE shared parser (this file's old parser stopped input at a
+// blank line, truncating pretty-printed JSON arguments).
+import { parseAction } from './action-parser.js';
 
 export interface CodeActOpts {
   systemPrompt: string;
@@ -189,12 +192,14 @@ export async function* runCodeAct(
   yield { type: 'done', content: '' };
 }
 
-// ── Parsers (ported from donor's native_openhands.rs) ────────────────────
+// ── Parsers ──────────────────────────────────────────────────────────────
+// parseAction lives in ./action-parser.ts (Run 5 — one shared parser).
 
 export function buildCodeActSystemPrompt(
   opts: Pick<CodeActOpts, 'systemPrompt' | 'recalledMemory'>,
-  tools = toolRegistry.list(),
+  tools: readonly import('../../agents/_shared/tool-registry.js').Tool[] = coreTools(),
 ): string {
+  // Run 5 — core tools + search_tools only (see react.ts for rationale).
   const toolList = formatToolCatalog(tools);
   return `${opts.systemPrompt}
 
@@ -204,6 +209,9 @@ ${toolList}
 ## How to call a tool
 Action: <tool_name>
 Action Input: <json_arguments>
+
+If none of the listed tools fits, call search_tools with a keyword first,
+then call the tool it returns.
 
 You will receive the result, then continue.
 
@@ -215,17 +223,6 @@ Use this for computation, data processing, or when no specific tool fits.
 
 - If no tool or code is needed, respond directly with your answer.
 - Do NOT include <think> tags.${opts.recalledMemory ?? ''}`;
-}
-
-export function parseAction(text: string): [string, string] | null {
-  const actionRe = /^Action:\s*(.+)$/gim;
-  const inputRe = /^Action Input:\s*(.+?)(?:\n\n|\n*$)/gims;
-  const actionMatch = actionRe.exec(text);
-  if (!actionMatch) return null;
-  const action = actionMatch[1].trim();
-  const inputMatch = inputRe.exec(text);
-  const input = inputMatch ? inputMatch[1].trim() : '{}';
-  return [action, input];
 }
 
 export function extractCode(text: string): string | null {

@@ -15,9 +15,12 @@
 import type { AgentChunk, AgentTask, RouterMessage } from '../../types.js';
 import type { InferenceEngine } from '../model-router.js';
 import { LoopGuard } from '../loop-guard.js';
-import { formatToolCatalog, toolRegistry, type ToolResult } from '../../agents/_shared/tool-registry.js';
+import { formatToolCatalog, coreTools, toolRegistry, type ToolResult } from '../../agents/_shared/tool-registry.js';
 import { checkToolPolicy } from '../tool-policy.js';
 import { addStep, incrementTurn, addToolResult, setOutcome } from '../../observability/traces.js';
+// Run 5 — the ONE shared parser (codeact used to have its own that stopped
+// input at a blank line, truncating pretty-printed JSON arguments).
+import { parseAction } from './action-parser.js';
 
 export interface ReactOpts {
   systemPrompt: string;
@@ -179,12 +182,19 @@ export async function* runReact(
   yield { type: 'done', content: '' };
 }
 
-// ── Parsers (ported from donor's native_react.rs) ────────────────────────
+// ── Parsers ────────────────────────────────────────────────────────────
+// parseAction lives in ./action-parser.ts (Run 5 — one shared parser).
+// Re-exported so existing imports from this module keep working.
+export { parseAction } from './action-parser.js';
 
 export function buildReactSystemPrompt(
   opts: Pick<ReactOpts, 'systemPrompt' | 'recalledMemory'>,
-  tools = toolRegistry.list(),
+  tools: readonly import('../../agents/_shared/tool-registry.js').Tool[] = coreTools(),
 ): string {
+  // Run 5 — prompts carry only the 3-5 core tools + search_tools. With MCP
+  // servers connected the registry can hold hundreds of tools; putting all
+  // of them in the prompt degrades model choice. Everything else is found
+  // on demand via the search_tools tool.
   const toolList = formatToolCatalog(tools);
   return `${opts.systemPrompt}
 
@@ -196,40 +206,12 @@ Thought: <your reasoning>
 Action: <tool_name>
 Action Input: <JSON arguments>
 
+If none of the listed tools fits, call search_tools with a keyword first,
+then call the tool it returns.
 After receiving an observation, continue reasoning.
 When you have the final answer, output:
 Thought: I now know the answer.
 Final Answer: <your answer>${opts.recalledMemory ?? ''}`;
-}
-
-export function parseAction(text: string): [string, string] | null {
-  const actionMatch = /^Action:\s*(.+)$/m.exec(text);
-  if (!actionMatch) return null;
-  const action = actionMatch[1].trim();
-  const marker = /^Action Input:[ \t]*/m.exec(text.slice(actionMatch.index));
-  if (!marker) return [action, '{}'];
-  const rest = text
-    .slice(actionMatch.index + marker.index + marker[0].length)
-    .replace(/^\s*```(?:json)?\s*/, '')
-    .trimStart();
-  const input = rest.startsWith('{') ? readJsonObject(rest) : null;
-  return [action, input ?? (rest.split('\n')[0].trim() || '{}')];
-}
-
-/** Returns the first balanced {...} object, ignoring braces inside strings. */
-function readJsonObject(text: string): string | null {
-  let depth = 0;
-  let inString = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inString) {
-      if (c === '\\') i++;
-      else if (c === '"') inString = false;
-    } else if (c === '"') inString = true;
-    else if (c === '{') depth++;
-    else if (c === '}' && --depth === 0) return text.slice(0, i + 1);
-  }
-  return null;
 }
 
 export function parseFinalAnswer(text: string): string | null {

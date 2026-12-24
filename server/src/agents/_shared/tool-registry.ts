@@ -62,8 +62,19 @@ export interface ToolResult {
 
 export interface Tool {
   name: string;
+  /** What the tool does (one sentence, with argument guidance). */
   description: string;
   execute(args: Record<string, unknown>): Promise<ToolResult>;
+  /** Run 5 — tool understanding: when to use / when not to / example. */
+  /** When to use this tool (task shapes it fits). */
+  whenToUse?: string;
+  /** When NOT to use it (common misuses to avoid). */
+  whenNotToUse?: string;
+  /** One example input object. */
+  example?: Record<string, unknown>;
+  /** Run 5 — core tools are always in strategy prompts (3-5 total). All
+   *  other tools are found through the search_tools tool. */
+  isCore?: boolean;
   /** Phase 4 (item 17): if true, invoking this tool requires user approval
    * (Ghost Mode) before execution — e.g. messaging tools whose output is a
    * precursor to a destructive (send/post) action. Optional; defaults to
@@ -71,15 +82,32 @@ export interface Tool {
   requiresApproval?: boolean;
 }
 
+/** Run 5 — the core tools every strategy prompt carries (≤5, plus search_tools). */
+export function coreTools(): Tool[] {
+  const core = toolRegistry.list().filter((t) => t.isCore);
+  // Defensive: if registry mutates and >5 become core, keep the first 5.
+  return core.slice(0, 5);
+}
+
 /**
  * Render the callable tool contract for an agent prompt. Keep this formatter
  * centralized so every execution strategy exposes the same truthful metadata.
  * Tool descriptions are authored alongside their implementations and include
  * argument guidance; no strategy should reduce them to names only.
+ * Run 5 — when present, each tool also renders when to use it, when not to,
+ * and one example input.
  */
 export function formatToolCatalog(tools: readonly Tool[]): string {
   if (tools.length === 0) return '(none)';
-  return tools.map((tool) => `- ${tool.name}: ${tool.description}`).join('\n');
+  return tools
+    .map((tool) => {
+      let line = `- ${tool.name}: ${tool.description}`;
+      if (tool.whenToUse) line += `\n  When to use: ${tool.whenToUse}`;
+      if (tool.whenNotToUse) line += `\n  When NOT to use: ${tool.whenNotToUse}`;
+      if (tool.example) line += `\n  Example: ${JSON.stringify(tool.example)}`;
+      return line;
+    })
+    .join('\n');
 }
 
 class ToolRegistry {
@@ -174,6 +202,45 @@ class ToolRegistry {
 
 export const toolRegistry = new ToolRegistry();
 
+// ── search_tools (Run 5) ────────────────────────────────────────────────
+// With MCP servers connected the registry grows large. Strategy prompts
+// carry only the 3-5 core tools + this tool; the model searches for
+// anything else on demand and gets back ONLY matching tools (≤8), each
+// with the full documentation contract (what/when/when-not/example).
+
+toolRegistry.register({
+  name: 'search_tools',
+  description:
+    'Search the tool registry by keyword. Args: { "query": "search text" } — returns up to 8 ' +
+    'matching tools, each with name, what it does, when to use it, when not to, and an example ' +
+    'input. Call this first when none of the listed core tools fits your task.',
+  whenToUse: 'Use when the task needs a capability none of the listed core tools provides.',
+  whenNotToUse: 'Do not use it when a listed core tool already fits — call that tool directly.',
+  example: { query: 'image' },
+  isCore: true,
+  async execute(args) {
+    const query = String(args.query ?? '').trim().toLowerCase();
+    const all = toolRegistry.list().filter((t) => t.name !== 'search_tools');
+    const matches = query
+      ? all.filter((t) =>
+          `${t.name} ${t.description} ${t.whenToUse ?? ''}`.toLowerCase().includes(query))
+      : all;
+    const top = matches.slice(0, 8).map((t) => ({
+      name: t.name,
+      description: t.description,
+      whenToUse: t.whenToUse,
+      whenNotToUse: t.whenNotToUse,
+      example: t.example,
+    }));
+    return {
+      name: 'search_tools',
+      content: JSON.stringify(top),
+      success: true,
+      meta: { query, matched: top.length, total: all.length },
+    };
+  },
+});
+
 // ── Built-in stub tools (for Step 2 e2e proof) ───────────────────────────
 // These let the react/codeact strategies have something to dispatch to.
 // They're deliberately trivial — real implementations come in Step 3+.
@@ -181,6 +248,10 @@ export const toolRegistry = new ToolRegistry();
 toolRegistry.register({
   name: 'calculator',
   description: 'Evaluate a simple arithmetic expression. Args: { "expression": "2+2" }',
+  whenToUse: 'Use for any arithmetic you need to ground (counts, sizes, math in a plan).',
+  whenNotToUse: 'Not for symbolic math, date math, or anything needing variables.',
+  example: { expression: '12 * 7' },
+  isCore: true,
   async execute(args) {
     const expr = String(args.expression ?? '').trim();
     if (!expr) return { name: 'calculator', content: 'Missing "expression" arg', success: false };
@@ -227,6 +298,10 @@ toolRegistry.register({
 toolRegistry.register({
   name: 'think',
   description: 'Reasoning scratchpad. Args: { "thought": "..." } — returns the thought as-is.',
+  whenToUse: 'Use to lay out a plan or break a complex step into pieces before acting.',
+  whenNotToUse: 'Not for producing user-visible output — it is internal reasoning only.',
+  example: { thought: 'Step 1: read the file; Step 2: patch the import.' },
+  isCore: true,
   async execute(args) {
     const thought = String(args.thought ?? '');
     return { name: 'think', content: thought, success: true };
@@ -254,6 +329,9 @@ toolRegistry.register({
 toolRegistry.register({
   name: 'http_request',
   description: 'Make an HTTP request to an external API. Args: { "url": "...", "method": "GET", "headers": {...}, "api_key_env": "NEWSAPI_KEY", "api_key_placement": "header", "api_key_prefix": "Bearer ", "body": {...} } — reads API key from process.env at execution time, never logs the key value.',
+  whenToUse: 'Use to call a specific known API endpoint (REST/JSON) with a URL you already have.',
+  whenNotToUse: 'For searching the web use web_search; for reading a page use fetch_page.',
+  example: { url: 'https://api.example.test/items', method: 'GET' },
   async execute(args) {
     const url = String(args.url ?? '').trim();
     const method = String(args.method ?? 'GET').toUpperCase();
@@ -487,6 +565,10 @@ toolRegistry.register({
     'Args: { "query": "search text", "max_results": 5 } — returns up to N results, each with a ' +
     'title, URL, and snippet. Results are real (never fabricated). If no search provider key is ' +
     'configured, returns a clear "add a search provider in the Model Router" error.',
+  whenToUse: 'Use for current facts, library versions, docs, or anything you are unsure about.',
+  whenNotToUse: 'For a specific known URL use fetch_page; for a known API endpoint use http_request.',
+  example: { query: 'node 22 lts release notes', max_results: 3 },
+  isCore: true,
   async execute(args) {
     const query = String(args.query ?? '').trim();
     if (!query) {
