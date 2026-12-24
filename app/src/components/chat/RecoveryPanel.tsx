@@ -145,20 +145,25 @@ export function RecoveryPanel({ boundaryError }: { boundaryError?: { message: st
     if (!diagnostic) return;
     setSwitching(true);
     try {
-      const result = await fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api'}/models/routing/agent`, {
+      // Run 3 — call the recovery-switch endpoint: applies the routing
+      // change AND resumes from the checkpoint (completed steps are not
+      // redone; executeRecoverySwitch builds the resumption prompt).
+      const result = await fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api'}/models/recovery/switch`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${localStorage.getItem('code_siren_jwt')}`,
         },
         body: JSON.stringify({
+          type: 'single-agent',
+          taskId: diagnostic.taskId,
           agentId: diagnostic.agentId,
-          providerId,
-          modelId,
+          newProviderId: providerId,
+          newModelId: modelId,
         }),
       });
       if (result.ok) {
-        setSwitchResult(`Switched to ${providerId}/${modelId}. The task will resume from step ${(diagnostic.resumptionPoint.resumeFromStep ?? 0) + 1}.`);
+        setSwitchResult(`Switched to ${providerId}/${modelId}. The task will resume from step ${(diagnostic.resumptionPoint.resumeFromStep ?? 0) + 1} — completed steps are preserved and will not be redone.`);
       } else {
         const err = await result.json();
         setSwitchResult(`Switch failed: ${err.error}`);

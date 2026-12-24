@@ -32,6 +32,7 @@ import { ensureOwnedSession, type SessionScope, type TenantScope } from '../tena
 import { iterateWithTenantScope } from '../tenancy/execution-scope.js';
 import { resolveWorkspace } from '../workspace/service.js';
 import { checkpointRecorder, iterateWithCheckpointTaskId } from './checkpoint-hooks.js';
+import { diagnoseHalt } from './task-recovery.js';
 
 class AgentManager {
   private agents = new Map<string, IAgent>();
@@ -376,6 +377,15 @@ class AgentManager {
           // Run 2 — checkpoint: agent-reported error ends the run mid-task;
           // preserve progress for resume.
           checkpointRecorder.markInterrupted(task.id);
+          // Run 3 — wire recovery: diagnose the halt and surface the
+          // recovery panel (task:recovery-needed) so the user can switch
+          // provider and resume from the checkpoint.
+          try {
+            const diagnostic = diagnoseHalt(task.id, agent.id, new Error(chunk.content));
+            broadcast(makeEvent('task:recovery-needed' as any, diagnostic, scope));
+          } catch (diagErr: any) {
+            console.warn(`[agent-manager] diagnoseHalt failed for ${task.id}:`, diagErr.message);
+          }
           errored = true;
           errorMessage = chunk.content;
           break;
@@ -420,6 +430,13 @@ class AgentManager {
       // Run 2 — checkpoint: the run died mid-task; preserve progress so a
       // resume can pick up from the last succeeded step.
       checkpointRecorder.markInterrupted(task.id);
+      // Run 3 — wire recovery: diagnose + surface the recovery panel.
+      try {
+        const diagnostic = diagnoseHalt(task.id, agent.id, err);
+        broadcast(makeEvent('task:recovery-needed' as any, diagnostic, scope));
+      } catch (diagErr: any) {
+        console.warn(`[agent-manager] diagnoseHalt failed for ${task.id}:`, diagErr.message);
+      }
     } finally {
       this.activeTasks.delete(task.id);
       broadcast(makeEvent('agent:status', {

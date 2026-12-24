@@ -36,6 +36,7 @@ import {
   inferTaskType,
   type RoutingMode,
 } from '../orchestration/agent-routing.js';
+import { executeRecoverySwitch } from '../orchestration/task-recovery.js';
 
 export const modelsRouter = Router();
 
@@ -233,6 +234,37 @@ modelsRouter.post('/routing/agent', requireAuth, (req, res) => {
   }
   setAgentAssignment(parsed.data.agentId, parsed.data.providerId, parsed.data.modelId);
   res.json({ success: true });
+});
+
+// ── Run 3 — recovery switch (the route the RecoveryPanel calls) ─────────
+//   POST /api/models/recovery/switch
+// Applies the provider/model switch AND builds the resumption prompt from
+// the task's checkpoint (executeRecoverySwitch). Steps that already
+// succeeded are listed as done in the prompt and are never re-executed —
+// the checkpointed tool calls are skipped on resume.
+const recoverySwitchSchema = z.object({
+  type: z.enum(['global', 'single-agent']),
+  taskId: z.string().min(1),
+  agentId: z.string().min(1),
+  newProviderId: z.string().min(1),
+  newModelId: z.string().min(1),
+});
+
+modelsRouter.post('/recovery/switch', requireAuth, (req, res) => {
+  const parsed = recoverySwitchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid input', issues: parsed.error.issues });
+    return;
+  }
+  const d = parsed.data;
+  const switchResult = executeRecoverySwitch({
+    type: d.type,
+    taskId: d.taskId,
+    agentId: d.agentId,
+    newProviderId: d.newProviderId,
+    newModelId: d.newModelId,
+  });
+  res.json({ success: true, switch: switchResult });
 });
 
 modelsRouter.get('/routing/auto-free', requireAuth, (_req, res) => {
