@@ -203,14 +203,33 @@ Final Answer: <your answer>${opts.recalledMemory ?? ''}`;
 }
 
 export function parseAction(text: string): [string, string] | null {
-  const actionRe = /^Action:\s*(.+)$/m;
-  const inputRe = /^Action Input:\s*(.+)$/m;
-  const actionMatch = actionRe.exec(text);
+  const actionMatch = /^Action:\s*(.+)$/m.exec(text);
   if (!actionMatch) return null;
   const action = actionMatch[1].trim();
-  const inputMatch = inputRe.exec(text);
-  const input = inputMatch ? inputMatch[1].trim() : '{}';
-  return [action, input];
+  const marker = /^Action Input:[ \t]*/m.exec(text.slice(actionMatch.index));
+  if (!marker) return [action, '{}'];
+  const rest = text
+    .slice(actionMatch.index + marker.index + marker[0].length)
+    .replace(/^\s*```(?:json)?\s*/, '')
+    .trimStart();
+  const input = rest.startsWith('{') ? readJsonObject(rest) : null;
+  return [action, input ?? (rest.split('\n')[0].trim() || '{}')];
+}
+
+/** Returns the first balanced {...} object, ignoring braces inside strings. */
+function readJsonObject(text: string): string | null {
+  let depth = 0;
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return text.slice(0, i + 1);
+  }
+  return null;
 }
 
 export function parseFinalAnswer(text: string): string | null {
