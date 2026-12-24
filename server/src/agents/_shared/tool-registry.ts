@@ -8,6 +8,45 @@
 
 import { requestExternalHttp } from '../../security/egress-policy.js';
 import { checkpointRecorder, getActiveCheckpointTaskId } from '../../orchestration/checkpoint-hooks.js';
+import { makeEvent, broadcast } from '../../ws/events.js';
+
+// ── Secret redaction (Run 4) ─────────────────────────────────────────────
+// Tool arguments can carry secrets a model pasted in (api keys, tokens,
+// passwords). Before any argument leaves the process — WS broadcast, trace,
+// checkpoint — known secret shapes are replaced with [REDACTED].
+
+const SECRET_KEY_RE = /(api[_-]?key|token|secret|password|authorization|credential|bearer)/i;
+const SECRET_VALUE_PATTERNS: RegExp[] = [
+  /sk-[a-zA-Z0-9]{20,}/g,               // OpenAI-style keys
+  /sk-ant-[a-zA-Z0-9-]{20,}/g,          // Anthropic keys
+  /sk-or-v1-[a-zA-Z0-9-]{20,}/g,        // OpenRouter keys
+  /ghp_[a-zA-Z0-9]{30,}/g,              // GitHub PATs
+  /github_pat_[a-zA-Z0-9_]{30,}/g,      // GitHub fine-grained PATs
+  /xai-[a-zA-Z0-9]{20,}/g,              // xAI keys
+  /xpl_[a-zA-Z0-9]{20,}/g,              // Experiential Labs keys
+  /Bearer\s+[a-zA-Z0-9._-]{20,}/g,      // Bearer tokens
+];
+
+/** Redact secret-looking values in a copy of the args (never mutates). */
+function redactSecrets(args: Record<string, unknown>): Record<string, unknown> {
+  const redacted: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(args)) {
+    if (SECRET_KEY_RE.test(key)) {
+      redacted[key] = '[REDACTED]';
+      continue;
+    }
+    if (typeof value === 'string') {
+      let v = value;
+      for (const pattern of SECRET_VALUE_PATTERNS) {
+        v = v.replace(pattern, '[REDACTED]');
+      }
+      redacted[key] = v;
+      continue;
+    }
+    redacted[key] = value;
+  }
+  return redacted;
+}
 
 export interface ToolSpec {
   name: string;
@@ -66,11 +105,22 @@ class ToolRegistry {
     // Run 2 — every tool execution is checkpointed in ONE place. The
     // active task id travels via AsyncLocalStorage so react/codeact/
     // skills/research all get checkpoints without copying logic.
+    // Run 4 — the same single site emits agent:tool-call (start/result)
+    // with secrets redacted, so the UI can show real agent activity.
     const taskId = getActiveCheckpointTaskId();
     const stepId = taskId ? checkpointRecorder.nextStep(taskId) : null;
+    const safeArgs = redactSecrets(args);
     if (taskId && stepId) {
-      checkpointRecorder.toolCall(taskId, stepId, name, args);
+      checkpointRecorder.toolCall(taskId, stepId, name, safeArgs);
+      broadcast(makeEvent('agent:tool-call', {
+        taskId,
+        stepId,
+        tool: name,
+        phase: 'start',
+        arguments: safeArgs,
+      } as any));
     }
+    const startedAt = Date.now();
     const tool = this.tools.get(name);
     let result: ToolResult;
     if (!tool) {
@@ -82,12 +132,24 @@ class ToolRegistry {
     } else {
       result = await this.executeScoped(tool, args);
     }
+    const durationMs = Date.now() - startedAt;
     if (taskId && stepId) {
       checkpointRecorder.toolResult(taskId, stepId, {
         content: result.content,
         success: result.success,
         changedFiles: Array.isArray(result.meta?.changedFiles) ? result.meta.changedFiles as string[] : undefined,
       });
+      broadcast(makeEvent('agent:tool-call', {
+        taskId,
+        stepId,
+        tool: name,
+        phase: 'result',
+        arguments: safeArgs,
+        result: result.content.slice(0, 500),
+        success: result.success,
+        error: result.success ? undefined : result.content.slice(0, 500),
+        durationMs,
+      } as any));
     }
     return result;
   }
