@@ -8,10 +8,12 @@
 //
 // Hard rules enforced here:
 //   - No API key configured → throw SearchProviderNotConfiguredError. The tool
-//     turns this into a clear "Add a search provider in the Model Router"
-//     message. NEVER return fabricated/fake results and NEVER silently fall
-//     back to another source (Wikipedia is not a fallback unless explicitly
-//     labelled as a separate "Wikipedia lookup").
+//     turns this into a clear "Settings → API Hub → Tool API → Tavily"
+//     message (the API Hub is where tool keys are configured — the Model
+//     Router screen only lists LLM providers). NEVER return fabricated/fake
+//     results and NEVER silently fall back to another source (Wikipedia is
+//     not a fallback unless explicitly labelled as a separate "Wikipedia
+//     lookup").
 //   - Every request goes through requestExternalHttp (the egress policy), so
 //     SSRF/private-IP/non-HTTPS destinations are rejected.
 
@@ -41,7 +43,7 @@ export interface SearchProvider {
 export class SearchProviderNotConfiguredError extends Error {
   constructor(public readonly providerId: string) {
     super(
-      `Web search is not configured — add a search provider (Tavily) in the Model Router to enable it.`,
+      `Web search is not configured — add a Tavily API key under Settings → API Hub → Tool API → Tavily to enable it.`,
     );
     this.name = 'SearchProviderNotConfiguredError';
   }
@@ -105,7 +107,7 @@ export class TavilySearchProvider implements SearchProvider {
     const { status, statusText, body } = egress.response;
     if (status < 200 || status >= 300) {
       const hint = status === 401
-        ? ' — missing or invalid API key. Add a Tavily key in the Model Router.'
+        ? ' — missing or invalid API key. Add a Tavily key under Settings → API Hub → Tool API → Tavily.'
         : status === 429
           ? ' — rate limited.'
           : '';

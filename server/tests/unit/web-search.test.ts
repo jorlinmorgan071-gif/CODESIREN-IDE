@@ -6,7 +6,7 @@
 //      Bearer auth, parses results[] into {title,url,snippet,score}).
 //   2. No API key → SearchProviderNotConfiguredError (no fabricated results).
 //   3. web_search tool — success path returns cited results (title/URL/snippet);
-//      no-key path returns the clear "Model Router" message + success:false.
+//      no-key path returns the clear "Settings → API Hub → Tool API → Tavily" message + success:false.
 //   4. fetch_page tool — extracts <title> + visible text behind the egress
 //      policy; unsafe (private/non-HTTPS) URL is blocked.
 //   5. Live Tavily search — runs only when TAVILY_API_KEY is set (skipped
@@ -134,7 +134,7 @@ describe('SearchProvider — no API key', () => {
     await expect(provider.search('anything')).rejects.toBeInstanceOf(SearchProviderNotConfiguredError);
     const err = await provider.search('anything').catch((e) => e);
     expect(err.providerId).toBe('tavily');
-    expect(err.message).toMatch(/Model Router/i);
+    expect(err.message).toContain('Settings → API Hub → Tool API → Tavily');
   });
 
   test('query too short → empty results (no call made)', async () => {
@@ -166,13 +166,13 @@ describe('web_search tool', () => {
     expect(meta.results[0].url).toBe('https://www.typescriptlang.org/');
   });
 
-  test('no key → clear "Model Router" message, success:false, notConfigured flag, no results', async () => {
+  test('no key → clear "Settings → API Hub → Tool API → Tavily" message, success:false, notConfigured flag, no results', async () => {
     delete process.env.TAVILY_API_KEY;
     mockTavilyFetch(); // would return results if called — but must NOT be called
     const r = await toolRegistry.execute('web_search', { query: 'TypeScript' });
     expect(r.success).toBe(false);
     expect((r.meta as { notConfigured?: boolean }).notConfigured).toBe(true);
-    expect(r.content).toMatch(/Model Router/i);
+    expect(r.content).toContain('Settings → API Hub → Tool API → Tavily');
     // No fabricated results in meta
     expect(((r.meta as any).results ?? [])).toHaveLength(0);
   });

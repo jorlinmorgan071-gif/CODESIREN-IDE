@@ -277,7 +277,7 @@ export async function runChatViaAgentManager(
   // ── Web search (webSearch toggle / investigate mode) ────────────────
   // Calls the shared `web_search` tool (Tavily SearchProvider), then injects
   // the cited results (title, URL, snippet) as context. No key configured → a
-  // clear "add a search provider in the Model Router" notice and NO fabricated
+  // clear "Settings → API Hub → Tool API → Tavily" notice and NO fabricated
   // results. Wikipedia is NOT a silent fallback here (it would only be used via
   // a labelled "Wikipedia lookup" skill, never as a hidden substitute).
   let webSearchContext = '';
@@ -300,7 +300,7 @@ export async function runChatViaAgentManager(
       if (!result.success) {
         const notConfigured = (result.meta as { notConfigured?: boolean })?.notConfigured;
         webSearchContext = notConfigured
-          ? '\n\n[Web search unavailable — add a search provider (Tavily) in the Model Router to enable web search. No results were fetched.]\n'
+          ? '\n\n[Web search unavailable — add a Tavily key under Settings → API Hub → Tool API → Tavily to enable web search. No results were fetched.]\n'
           : `\n\n[Web search failed — proceeding without search results: ${result.content}]\n`;
       } else {
         const results = (result.meta?.results ?? []) as Array<{ title: string; url: string; snippet: string }>;

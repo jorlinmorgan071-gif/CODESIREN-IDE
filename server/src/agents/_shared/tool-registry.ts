@@ -610,7 +610,7 @@ toolRegistry.register({
 // ── web_search tool (Step 2b) ───────────────────────────────────────────
 // Real web search via the configured SearchProvider (Tavily). Reads the saved
 // key from the ProviderRegistry entry (or TAVILY_API_KEY env). Goes through the
-// egress policy. No key → clear "add a search provider in the Model Router"
+// egress policy. No key → clear "Settings → API Hub → Tool API → Tavily"
 // message, success:false, and NO fabricated results.
 toolRegistry.register({
   name: 'web_search',
@@ -618,7 +618,7 @@ toolRegistry.register({
     'Search the web for real-time information using the configured search provider (Tavily). ' +
     'Args: { "query": "search text", "max_results": 5 } — returns up to N results, each with a ' +
     'title, URL, and snippet. Results are real (never fabricated). If no search provider key is ' +
-    'configured, returns a clear "add a search provider in the Model Router" error.',
+    'configured, returns a clear "Settings → API Hub → Tool API → Tavily" error.',
   whenToUse: 'Use for current facts, library versions, docs, or anything you are unsure about.',
   whenNotToUse: 'For a specific known URL use fetch_page; for a known API endpoint use http_request.',
   example: { query: 'node 22 lts release notes', max_results: 3 },
