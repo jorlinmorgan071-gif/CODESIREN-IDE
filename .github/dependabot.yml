@@ -1,28 +1,68 @@
+# .github/dependabot.yml
+# Step 3d — one consolidated update flow instead of 12 scattered branches.
+#
+#   - MONTHLY schedule (this repo is a rapidly-moving private project; weekly
+#     dependency PRs pile up faster than they get reviewed).
+#   - minor + patch updates are GROUPED per manifest, so one PR per month
+#     per directory instead of one per package.
+#   - open PRs limited to 2 per ecosystem group.
+#   - semver-MAJOR bumps of typescript and @types/node are IGNORED: major
+#     TypeScript releases routinely break strict codebases (lib refactors,
+#     stricter checks); they are taken deliberately, not by bot.
+#     (Other majors still arrive as normal ungrouped Dependabot PRs.)
 version: 2
 updates:
+  # ── server/ — production deps ──────────────────────────────────────────
   - package-ecosystem: "npm"
     directory: "/server"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"
       - "server"
 
+  # ── app/ — production deps ─────────────────────────────────────────────
   - package-ecosystem: "npm"
     directory: "/app"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"
       - "app"
 
+  # ── GitHub Actions workflows ────────────────────────────────────────────
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "dependencies"
       - "ci"
