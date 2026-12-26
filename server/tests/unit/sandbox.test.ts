@@ -1,9 +1,28 @@
 // tests/unit/sandbox.test.ts
 // P0: Security Sandbox — the most critical safety system.
 // Tests executeInSandbox, validateBrowserAction, validateShellCommand.
+//
+// Step 3c-3: the navigate tests inject a DNS resolver (validateBrowserAction
+// opts.dnsResolver) — no live DNS needed. example.com is pinned to its
+// documented public IP (93.184.216.34, the same address the egress policy's
+// test resolver returns), so the test passes offline and in sandboxes with
+// no DNS. The policy itself (private/metadata IP blocking) is still fully
+// exercised: those cases resolve to the private address through the SAME
+// injected resolver and must stay blocked.
 
 import { describe, it, expect } from 'vitest';
 import { executeInSandbox, validateBrowserAction, validateShellCommand } from '../../src/security/sandbox.js';
+
+/** Test DNS resolver: known-public for example.com, the literal target
+ *  address for everything else (so private-IP cases stay deterministic). */
+const fakeDns = (hostname: string): Promise<string[]> =>
+  Promise.resolve(
+    hostname === 'example.com' || hostname === 'www.example.com'
+      ? ['93.184.216.34']  // example.com's documented public IP (egress test value)
+      : hostname === 'localhost' || hostname === '169.254.169.254'
+        ? [hostname]        // resolution not needed — the IP/host checks catch these
+        : ['127.0.0.1'],    // unknown hosts resolve private → must be BLOCKED
+  );
 
 describe('Security Sandbox — executeInSandbox', () => {
   it('allows safe code (log(2+2))', async () => {
@@ -47,35 +66,58 @@ describe('Security Sandbox — executeInSandbox', () => {
 });
 
 describe('Security Sandbox — validateBrowserAction', () => {
-  it('allows navigate to https://example.com', async () => {
-    const result = await validateBrowserAction({ type: 'navigate', url: 'https://example.com' });
+  it('allows navigate to https://example.com (injected DNS — no live lookup)', async () => {
+    const result = await validateBrowserAction(
+      { type: 'navigate', url: 'https://example.com' },
+      { dnsResolver: fakeDns },
+    );
     expect(result.allowed).toBe(true);
   });
 
   it('blocks navigate to file:// scheme', async () => {
-    const result = await validateBrowserAction({ type: 'navigate', url: 'file:///etc/passwd' });
+    const result = await validateBrowserAction({ type: 'navigate', url: 'file:///etc/passwd' }, { dnsResolver: fakeDns });
     expect(result.allowed).toBe(false);
     expect(result.reason).toContain('file:');
   });
 
   it('blocks navigate to data: scheme', async () => {
-    const result = await validateBrowserAction({ type: 'navigate', url: 'data:text/html,<script>alert(1)</script>' });
+    const result = await validateBrowserAction({ type: 'navigate', url: 'data:text/html,<script>alert(1)</script>' }, { dnsResolver: fakeDns });
     expect(result.allowed).toBe(false);
   });
 
   it('blocks navigate to javascript: scheme', async () => {
-    const result = await validateBrowserAction({ type: 'navigate', url: 'javascript:alert(1)' });
+    const result = await validateBrowserAction({ type: 'navigate', url: 'javascript:alert(1)' }, { dnsResolver: fakeDns });
     expect(result.allowed).toBe(false);
   });
 
   it('blocks navigate to localhost', async () => {
-    const result = await validateBrowserAction({ type: 'navigate', url: 'http://localhost:3001/admin' });
+    const result = await validateBrowserAction({ type: 'navigate', url: 'http://localhost:3001/admin' }, { dnsResolver: fakeDns });
     expect(result.allowed).toBe(false);
     expect(result.reason).toContain('localhost');
   });
 
   it('blocks navigate to metadata endpoint (169.254.169.254)', async () => {
-    const result = await validateBrowserAction({ type: 'navigate', url: 'http://169.254.169.254/latest/meta-data/' });
+    const result = await validateBrowserAction({ type: 'navigate', url: 'http://169.254.169.254/latest/meta-data/' }, { dnsResolver: fakeDns });
+    expect(result.allowed).toBe(false);
+  });
+
+  it('blocks navigate to a hostname whose injected DNS answer is PRIVATE (SSRF via DNS)', async () => {
+    // Step 3c-3 security proof: injecting the resolver must NOT weaken the
+    // destination policy. A public-looking hostname that resolves to a
+    // private IP is still blocked.
+    const result = await validateBrowserAction(
+      { type: 'navigate', url: 'https://attacker-controlled.test/' },
+      { dnsResolver: () => Promise.resolve(['10.0.0.5']) },
+    );
+    expect(result.allowed).toBe(false);
+    expect(result.reason).toContain('non-public');
+  });
+
+  it('blocks navigate to a hostname whose injected DNS answer is a METADATA IP', async () => {
+    const result = await validateBrowserAction(
+      { type: 'navigate', url: 'https://metadata-lookalike.test/' },
+      { dnsResolver: () => Promise.resolve(['169.254.169.254']) },
+    );
     expect(result.allowed).toBe(false);
   });
 

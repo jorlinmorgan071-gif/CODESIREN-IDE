@@ -246,10 +246,16 @@ export interface ActionValidationResult {
  * — disallowed calls are caught there.
  *
  * For 'navigate' actions, the URL is checked against blocked schemes + domains.
+ *
+ * Step 3c-3: `dnsResolver` is INJECTABLE so tests never need live DNS —
+ * production leaves it undefined and the egress policy's real resolver runs.
+ * The injected resolver has the same contract as the egress policy's
+ * AddressResolver (hostname → addresses), so a test can pin example.com to
+ * its documented public IP without a network round-trip.
  */
 export async function validateBrowserAction(
   action: BrowserAction,
-  opts: SandboxOpts = {},
+  opts: SandboxOpts & { dnsResolver?: (hostname: string) => Promise<string[]> } = {},
 ): Promise<ActionValidationResult> {
   // 1. Validate action type
   const validTypes: BrowserActionType[] = ['navigate', 'click', 'type', 'scroll', 'screenshot', 'wait', 'evaluate', 'submit', 'hover', 'focus', 'select'];
@@ -287,7 +293,7 @@ export async function validateBrowserAction(
     if (!action.url) {
       return { allowed: false, reason: 'Navigate action requires a destination URL', violation: 'unsafe-destination' };
     }
-    const destination = await validateExternalDestination(action.url);
+    const destination = await validateExternalDestination(action.url, opts.dnsResolver);
     if (!destination.allowed) {
       return { allowed: false, reason: `Blocked browser destination: ${destination.reason}`, violation: destination.violation };
     }

@@ -65,7 +65,26 @@ export class DevOpsAgent extends IAgent {
   readonly domain: AgentDomain = 'DEVOPS';
   readonly icon = 'cloud';
   readonly color = '#8B5CF6';
+
+  // ── Step 3c-2: injectable command runner ────────────────────────────
+  // The real runner (validateShellCommand + execSync) is used by default.
+  // Tests that exercise verifyBuild()'s result SHAPES and classification
+  // inject a fake runner — real builds exceed the 30s vitest timeout on
+  // slow machines, so only ONE integration test runs the real build (with
+  // an explicit long timeout). The injected runner still goes through
+  // validateShellCommand in the default path; an injected runner REPLACES
+  // execution, not the validation contract (verifyBuild's commands are
+  // constants declared in this file, not test inputs).
+  private commandRunner: ((command: string, cwd: string, timeoutMs: number) => BuildResult) | null = null;
+
   constructor() { super(0.82); }
+
+  /** Replace the command execution for tests. Pass null to restore the real runner. */
+  setCommandRunnerForTest(
+    runner: ((command: string, cwd: string, timeoutMs: number) => BuildResult) | null,
+  ): void {
+    this.commandRunner = runner;
+  }
 
   // ── Helper: run a validated shell command ───────────────────────────
   /**
@@ -87,7 +106,9 @@ export class DevOpsAgent extends IAgent {
   ): BuildResult {
     const start = Date.now();
 
-    // Validate the command through the SAME path Terminal Agent uses
+    // Validate the command through the SAME path Terminal Agent uses.
+    // This runs for the injected runner too — validation is the contract,
+    // execution is what tests replace (Step 3c-2).
     const validation = validateShellCommand(command);
     if (!validation.allowed) {
       return {
@@ -95,6 +116,11 @@ export class DevOpsAgent extends IAgent {
         output: `Command blocked by validateShellCommand(): ${validation.reason}`,
         durationMs: Date.now() - start,
       };
+    }
+
+    // Step 3c-2: injected (fake) runner — used by shape/classification tests.
+    if (this.commandRunner) {
+      return this.commandRunner(command, cwd, timeoutMs);
     }
 
     try {
