@@ -87,12 +87,12 @@ async function main() {
 
   // Phase D — Load built-in skill library (TOML files in src/skills/library/)
   const { loadLibrarySkills } = await import('./skills/library/index.js');
-  loadLibrarySkills();
+  const libraryResult = loadLibrarySkills();
 
   // Load vendored upstream skills (MIT-licensed, pinned to source commit SHAs
   // in server/src/skills/vendored/MANIFEST.json). Loaded from the repo — NO
   // network at boot. Refreshing is the explicit POST /api/skills/import route.
-  const { loadVendoredSkills } = await import('./skills/importer.js');
+  const { loadVendoredSkills, recordSkillLoadFailures } = await import('./skills/importer.js');
   const vendored = loadVendoredSkills();
   if (vendored.failed > 0) {
     console.warn(
@@ -100,6 +100,14 @@ async function main() {
       vendored.errors,
     );
   }
+  // Step 3a — record loaded-vs-failed (library + vendored) so GET /api/skills
+  // can surface the failures to the UI skills list.
+  recordSkillLoadFailures({
+    loaded: libraryResult.installed.length + vendored.installed,
+    failed: [...libraryResult.errors, ...vendored.errors],
+    total: libraryResult.installed.length + vendored.total,
+    lastRunAt: Date.now(),
+  });
 
   // 3. Start Ghost Mode in approval-required mode (PDF Section 16 default)
   ghostMode.setLevel('approval-required');

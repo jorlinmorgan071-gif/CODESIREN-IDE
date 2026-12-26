@@ -201,7 +201,15 @@ export const api = {
   },
 
   // ── Skills Vault ──────────────────────────────────────────────────────
-  listSkills(): Promise<{ name: string; version: string; description: string }[]> {
+  // Step 3a — the skills response carries the installed list in `data` plus
+  // `loadFailures` (per-skill failures from the last vendored/import load
+  // pass) so the UI can show loaded vs failed.
+  listSkills(): Promise<{
+    action?: string;
+    data?: { name: string; version: string; description: string }[];
+    loadFailures?: { loaded: number; failed: string[]; total: number } | null;
+    [key: string]: unknown;
+  }> {
     return request('/skills');
   },
   importSkills(repo: string, branch: string = 'main'): Promise<{ imported: number; total: number; skills: { name: string; description: string; source: string; installed: boolean }[] }> {

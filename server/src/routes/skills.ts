@@ -63,7 +63,11 @@ skillsRouter.get('/', requireAuth, async (_req, res) => {
     return;
   }
   const result = await ext.handleAction({ kind: 'list' });
-  res.json(result);
+  // Step 3a — loaded vs failed: the installed list (result) plus the
+  // per-skill failures from the last vendored/import load pass, so the UI
+  // can show failed imports instead of silently dropping them.
+  const { getSkillLoadFailures } = await import('../skills/importer.js');
+  res.json({ ...result, loadFailures: getSkillLoadFailures() });
 });
 
 const invokeSchema = z.object({

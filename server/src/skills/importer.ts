@@ -52,6 +52,30 @@ export interface VendoredLoadResult {
   errors: string[];
 }
 
+// ── Load-failure record (Step 3a — show loaded vs failed in the UI) ─────
+// The most recent vendored-boot / curated-import outcome, including the
+// per-skill failures. The GET /api/skills route surfaces this next to the
+// installed list so the UI can show "loaded X, Y failed" instead of silently
+// dropping the failures.
+export interface SkillLoadFailures {
+  loaded: number;
+  failed: string[];
+  total: number;
+  lastRunAt: number;
+}
+
+let lastLoadFailures: SkillLoadFailures | null = null;
+
+/** Record the outcome of a skills load pass (boot vendored load or explicit import). */
+export function recordSkillLoadFailures(result: SkillLoadFailures): void {
+  lastLoadFailures = result;
+}
+
+/** The recorded per-skill load failures (null until the first load pass runs). */
+export function getSkillLoadFailures(): SkillLoadFailures | null {
+  return lastLoadFailures;
+}
+
 interface VendoredManifestEntry {
   repo: string;
   skillDir: string;
@@ -336,6 +360,13 @@ export function loadVendoredSkills(vendoredDir: string = VENDORED_DIR): Vendored
   }
 
   console.log(`[skills:vendored] loaded ${installed.length} skill(s), ${failed} failed, ${kept.length} total kept`);
+  // Step 3a — record the outcome so GET /api/skills can show loaded vs failed.
+  recordSkillLoadFailures({
+    loaded: installed.length,
+    failed: errors,
+    total: kept.length,
+    lastRunAt: Date.now(),
+  });
   return { installed: installed.length, failed, total: kept.length, errors };
 }
 

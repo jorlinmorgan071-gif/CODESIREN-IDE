@@ -23,6 +23,17 @@ import { executeWorkspaceFileRead } from '../orchestration/capabilities/workspac
 import { modelRouter } from '../orchestration/model-router.js';
 import { selectNormalChatCapability, type NormalChatCapability } from './normal-chat-capabilities.js';
 import { executionModeForChatMode } from '../orchestration/tool-policy.js';
+// Step 3a — skills in chat: explicit /<skill-name> resolution (allowlist),
+// implicit catalogue for agent modes, agent:step emission.
+import {
+  resolveSkillReference,
+  isUnknownSkillReference,
+  buildSkillPromptInjection,
+  getSkillInstructions,
+  executeSkillForChat,
+  buildSkillCatalogue,
+} from './skill-injection.js';
+import { addStep } from '../observability/traces.js';
 
 // Session-scoped history for Tier 1 chat. We keep this in-memory because
 // the directive says Tier 1 is "99% of the time" — storing every casual
@@ -183,6 +194,86 @@ export async function runChatViaAgentManager(
   };
   const modeDirective = MODE_DIRECTIVES[mode] ?? MODE_DIRECTIVES.ask;
 
+  // ── Step 3a: skills in chat ─────────────────────────────────────────
+  // EXPLICIT: a message starting with /<skill-name> resolves against the
+  // INSTALLED skills (allowlist — no path or name tricks). The skill's
+  // instructions are injected into the prompt for THIS message only, wrapped
+  // in clear delimiters as untrusted reference text. This is pure prompt
+  // content: it works in ask mode too and runs ZERO tools. TOML
+  // tool-sequence skills run through the shared executor and their output
+  // goes in as context.
+  let skillContext = '';
+  const skillRef = resolveSkillReference(userMessage);
+  if (skillRef) {
+    const { getSkill } = await import('../skills/executor.js');
+    const manifest = getSkill(skillRef.name);
+    if (manifest) {
+      // Real agent:step event so the Thought Process panel shows the skill use.
+      addStep(taskId, {
+        kind: 'tool-call',
+        label: `Using skill ${skillRef.name}`,
+        input: { skill: skillRef.name },
+        meta: { skill: skillRef.name, source: 'explicit-slash-reference', chatMode: mode },
+        status: 'succeeded',
+      });
+      broadcast(makeEvent('agent:thinking' as any, {
+        taskId, sessionId,
+        phase: 'skill',
+        message: `Using skill ${skillRef.name}`,
+        ts: Date.now(),
+      }, scope));
+
+      const instructions = getSkillInstructions(manifest);
+      if (instructions) {
+        // Prompt-based skill: inject the instructions as untrusted reference.
+        skillContext = `\n\n${buildSkillPromptInjection(skillRef.name, instructions)}\n\n`;
+      } else {
+        // Tool-sequence skill: run it through the executor (same gates as any
+        // tool path) and inject the outputs as context.
+        const output = await executeSkillForChat(skillRef.name, skillRef.remainingMessage);
+        skillContext = `\n\n${output}\n\n`;
+      }
+      // The model sees the skill reference (for context) + the remaining
+      // message as the actual request.
+      if (skillRef.remainingMessage) {
+        skillContext += `[The user invoked the skill /${skillRef.name} with this request: ${skillRef.remainingMessage}]\n\n`;
+      }
+    }
+  } else {
+    const unknownSkill = isUnknownSkillReference(userMessage);
+    if (unknownSkill) {
+      // A /-token that looks like a skill reference but is NOT installed.
+      // Clear error to the user — no silent fallthrough to plain chat.
+      const { listInstalledSkills } = await import('../skills/executor.js');
+      const names = listInstalledSkills().map((s) => s.name).sort();
+      const errText =
+        `Unknown skill "/${unknownSkill}". It is not installed, so nothing was run. ` +
+        `Installed skills: ${names.length > 0 ? names.join(', ') : '(none)'}.`;
+      appendSessionMessage(sessionId, { role: 'assistant', content: errText }, scope);
+      broadcast(makeEvent('agent:error' as any, {
+        agentId: CHAT_AGENT_ID,
+        taskId,
+        sessionId,
+        error: errText,
+        recoverable: true,
+      }, scope));
+      console.log(`[orchestrator:chat] unknown skill reference /${unknownSkill} — reported to user`);
+      return;
+    }
+  }
+
+  // IMPLICIT: in debug / build / investigate modes, a compact catalogue of
+  // installed skills goes into the agent prompt. The model loads one by
+  // calling ai-prompt with the skill's name (allowlist-checked in the tool).
+  // Ask mode stays lean — no catalogue, zero tools.
+  let skillCatalogue = '';
+  if (mode === 'debug' || mode === 'build' || mode === 'investigate') {
+    skillCatalogue = buildSkillCatalogue(500);
+    if (skillCatalogue) {
+      skillCatalogue = `\n\n[Available skills]\n${skillCatalogue}\n`;
+    }
+  }
+
   // ── Web search (webSearch toggle / investigate mode) ────────────────
   // Calls the shared `web_search` tool (Tavily SearchProvider), then injects
   // the cited results (title, URL, snippet) as context. No key configured → a
@@ -228,13 +319,16 @@ export async function runChatViaAgentManager(
     }
   }
 
-  const conversationContext = (modeDirective + webSearchContext + '\n\n' +
-    (recentHistory.length > 1
-      ? recentHistory.slice(0, -1)
-          .map(m => `${m.role.toUpperCase()}: ${m.content}`)
-          .join('\n\n')
-        + '\n\nCurrent request:\n' + userMessage
-      : userMessage)
+  const conversationContext = (modeDirective + skillCatalogue + skillContext + webSearchContext + '\n\n' +
+    (skillRef
+      ? `[The user's message, for context: ${userMessage.slice(0, 500)}]\n\n` +
+        (skillRef.remainingMessage ? `Current request:\n${skillRef.remainingMessage}` : `Current request: follow the /${skillRef.name} skill's guidance.`)
+      : recentHistory.length > 1
+        ? recentHistory.slice(0, -1)
+            .map(m => `${m.role.toUpperCase()}: ${m.content}`)
+            .join('\n\n')
+          + '\n\nCurrent request:\n' + userMessage
+        : userMessage)
   );
 
   // 4. Create an authoritative AgentTask with real workspace identity.

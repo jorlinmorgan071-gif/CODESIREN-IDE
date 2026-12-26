@@ -94,15 +94,29 @@ export function ChatInput({ onSend, disabled, placeholder = 'Message Code Sirenâ
   // the input, show a filterable list of installed skills. Clicking a
   // skill auto-types "/skill-name " into the input.
   const [skills, setSkills] = useState<{ name: string; description: string }[]>([]);
+  const [skillLoadFailures, setSkillLoadFailures] = useState<{ loaded: number; failed: string[]; total: number } | null>(null);
   const [showSkillAutocomplete, setShowSkillAutocomplete] = useState(false);
   const [skillFilter, setSkillFilter] = useState('');
 
   // Image generation auto-approve toggle state (per-session)
   const [imageGenAuto, setImageGenAuto] = useState(true);
 
-  // Load installed skills + image gen toggle state on mount
+  // Load installed skills + image gen toggle state on mount.
+  // Step 3a â€” the response is { data: [...installed], loadFailures: {...} }:
+  // installed skills power the autocomplete; loadFailures surfaces skills
+  // that failed to import so they are visible, not silently missing.
   useEffect(() => {
-    api.listSkills().then(setSkills).catch(() => {});
+    api.listSkills().then((res) => {
+      const installed = Array.isArray(res?.data)
+        ? (res.data as { name: string; description: string }[])
+        : [];
+      setSkills(installed);
+      const failures = (res as { loadFailures?: { loaded: number; failed: string[]; total: number } | null })?.loadFailures;
+      if (failures && failures.failed.length > 0) {
+        setSkillLoadFailures(failures);
+        console.warn(`[skills] ${failures.failed.length} skill(s) failed to load:`, failures.failed);
+      }
+    }).catch(() => {});
     api.getImageGenToggle().then((res) => setImageGenAuto(res.allowEveryRequest)).catch(() => {});
   }, []);
 
@@ -439,6 +453,17 @@ export function ChatInput({ onSend, disabled, placeholder = 'Message Code Sirenâ
               {skills.filter((s) => !skillFilter || s.name.toLowerCase().includes(skillFilter)).length === 0 && (
                 <div className="px-3 py-2 text-[11px]" style={{ color: 'var(--muted-silver)' }}>
                   No skills match "{skillFilter}"
+                </div>
+              )}
+              {/* Step 3a â€” import failures are visible here, not silently missing */}
+              {skillLoadFailures && skillLoadFailures.failed.length > 0 && (
+                <div
+                  className="px-3 py-2 text-[10px] leading-snug"
+                  style={{ color: 'var(--muted-silver)', borderTop: '1px solid var(--border-subtle)' }}
+                  title={skillLoadFailures.failed.join('\n')}
+                >
+                  {skillLoadFailures.loaded} of {skillLoadFailures.total} skills loaded â€”{' '}
+                  {skillLoadFailures.failed.length} failed to import (hover for details)
                 </div>
               )}
             </motion.div>
