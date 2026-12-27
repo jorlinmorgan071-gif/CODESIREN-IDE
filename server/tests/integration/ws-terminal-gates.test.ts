@@ -30,6 +30,21 @@
 // wrapper chain) in its own process group (detached: true), kill the whole
 // GROUP with SIGTERM→SIGKILL, and await the exit before proceeding. Proven
 // by 20 clean runs (see scripts/repro-ws-terminal.sh) with zero orphans.
+//
+// ── Step 3b-1 root cause (the assertion itself was the regression) ─────────
+// The original no-orphans assertion scanned the process table with
+//   execSync(`pgrep -f "ws-terminal-server.ts" | wc -l`)
+// execSync runs that via `sh -c '…'`, and that coordinator shell's OWN
+// command line contains the pattern string, so pgrep counts the shell
+// itself. Whether a procps build excludes the caller's ancestors by default
+// depends on the build (newer Debian procps does, the Ubuntu 24.04 runner
+// build does not) — so the count was deterministically ≥1 on CI and the
+// test failed on every run since 3f4bff8 introduced it, while passing
+// locally. Fix: no process-table scan at all. The fixture runs in its OWN
+// process group (detached: true ⇒ pgid === child.pid), so
+//   process.kill(-pgid, 0)
+// throws ESRCH exactly when the whole group — the fixture plus any helper
+// it spawned — is reaped. No self-match is possible, on any distro.
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -119,7 +134,9 @@ function stopFixture(handle: FixtureHandle | null): Promise<void> {
       return;
     }
     const child = handle.child;
-    child.once('exit', () => resolve());
+    // NOTE: resolve ONLY after the exit + a 200ms grace below. An immediate
+    // `child.once('exit', () => resolve())` here would make that grace dead
+    // code — reparented group members need the beat to finish dying.
 
     // Negative pid = the child's whole process group (detached: true put the
     // child in its own group, so this can't touch vitest itself).
@@ -255,26 +272,38 @@ describe('WS terminal:create gates', () => {
     expect(typeof response.payload.sessionId).toBe('string');
   }, 120000);
 
-  // ── Step 3c-1: no orphans — the fix is proven by the 20-run loop, but we
-  // also assert it per-run: after the final fixture stops, its process group
-  // must be entirely gone.
+  // ── Step 3b-1: no orphans — the fixture's own process GROUP must be
+  // entirely gone after stopFixture. We check the group directly with
+  // kill(-pgid, 0); the old `pgrep -f <fixture path> | wc -l` scan counted
+  // the `sh -c` shell that ran it (the path sits in that shell's own
+  // command line), failing deterministically on the CI runner's procps
+  // build — see the header note. kill(-pgid, 0) throws ESRCH exactly when
+  // the whole group is reaped: no scan, no self-match, no distro roulette.
   it('leaves no fixture process behind after stopFixture (no orphans)', async () => {
+    // The fixture child IS the process-group leader (spawned detached), so
+    // pgid === child.pid. Save it before the stop — the handle is cleared
+    // (and the child reaped) once stopFixture resolves.
+    const pgid = fixture?.child.pid ?? 0;
+    expect(pgid).toBeGreaterThan(0);
+
     await stopFixture(fixture);
     fixture = null;
 
-    // The killed group must be gone. Killing a dead group with pid 0 throws
-    // ESRCH — that's our proof no member survived.
+    // Small settle so reparented group members (if any) finish dying.
     await new Promise((r) => setTimeout(r, 300));
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { execSync } = await import('node:child_process');
+
+    // Signal 0 = existence probe, nothing is delivered. Negative pid = the
+    // whole process group. Survivors = 0 ⇔ ESRCH: the group no longer exists.
     let survivors = 0;
     try {
-      survivors = parseInt(execSync(
-        `pgrep -f "ws-terminal-server.ts" | wc -l`,
-        { encoding: 'utf8' },
-      ).trim() || '0', 10);
-    } catch {
-      survivors = 0; // pgrep found none — perfect
+      process.kill(-pgid, 0); // still exists → at least one member alive
+      survivors = 1;
+    } catch (e: unknown) {
+      // EPERM = the group exists but belongs to another user — a survivor
+      // all the same. ESRCH (group gone) is the only clean outcome.
+      if (e instanceof Error && (e as NodeJS.ErrnoException).code === 'EPERM') {
+        survivors = 1;
+      }
     }
     expect(survivors).toBe(0);
   }, 30000);
