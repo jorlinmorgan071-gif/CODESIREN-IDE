@@ -28,6 +28,7 @@ import { executionModeForChatMode } from '../orchestration/tool-policy.js';
 import {
   resolveSkillReference,
   isUnknownSkillReference,
+  nearestInstalledSkill,
   buildSkillPromptInjection,
   getSkillInstructions,
   executeSkillForChat,
@@ -246,8 +247,13 @@ export async function runChatViaAgentManager(
       // Clear error to the user — no silent fallthrough to plain chat.
       const { listInstalledSkills } = await import('../skills/executor.js');
       const names = listInstalledSkills().map((s) => s.name).sort();
+      // Step 3b-3: did-you-mean for typos of an installed skill (edit
+      // distance ≤ 2). Path-like messages never reach here (the grammar
+      // in skill-injection.ts already classified them as normal chat).
+      const suggestion = nearestInstalledSkill(unknownSkill);
       const errText =
         `Unknown skill "/${unknownSkill}". It is not installed, so nothing was run. ` +
+        (suggestion ? `Did you mean "/${suggestion}"? ` : '') +
         `Installed skills: ${names.length > 0 ? names.join(', ') : '(none)'}.`;
       appendSessionMessage(sessionId, { role: 'assistant', content: errText }, scope);
       broadcast(makeEvent('agent:error' as any, {

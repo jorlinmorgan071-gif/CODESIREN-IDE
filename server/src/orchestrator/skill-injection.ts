@@ -47,10 +47,72 @@ export interface SkillReference {
   remainingMessage: string;
 }
 
+// ── Step 3b-3: the skill-reference GRAMMAR ───────────────────────────────
+// A skill reference is `/<name>` followed by WHITESPACE or the END of the
+// message — nothing else. Anything else is a normal chat message:
+//   `/api/health returns 500`   → "api" is followed by MORE PATH (`/`) → chat
+//   `/usr/bin/node crashed`     → "usr" is followed by `/`            → chat
+//   `/tmp is full again`        → path-shaped short system word          → chat
+// The old resolver matched ANY leading `/<word>` and blocked all three as
+// "Unknown skill".
+const SKILL_REF_SHAPE = /^\/([A-Za-z0-9][A-Za-z0-9-]*)(?=\s|$)/;
+
+// Well-known non-skill slash words the chat already handles — never an error.
+const NON_SKILL_WORDS = ['skill', 'skills', 'help', 'mode', 'model', 'settings'];
+
+/** Classic Levenshtein edit distance (case-insensitive inputs). */
+function editDistance(a: string, b: string): number {
+  const s = a.toLowerCase();
+  const t = b.toLowerCase();
+  const dp: number[] = Array.from({ length: t.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= s.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= t.length; j++) {
+      const tmp = dp[j];
+      dp[j] = Math.min(
+        dp[j] + 1,             // deletion
+        dp[j - 1] + 1,         // insertion
+        prev + (s[i - 1] === t[j - 1] ? 0 : 1), // substitution
+      );
+      prev = tmp;
+    }
+  }
+  return dp[t.length];
+}
+
+/** Nearest installed skill within edit distance ≤ MAX, or null. Used for
+ *  the plausibility check and the did-you-mean suggestion. */
+const SUGGEST_MAX_DISTANCE = 2;
+export function nearestInstalledSkill(token: string): string | null {
+  let best: string | null = null;
+  let bestDist = SUGGEST_MAX_DISTANCE + 1;
+  for (const s of listInstalledSkills()) {
+    const d = editDistance(token, s.name);
+    if (d < bestDist) {
+      bestDist = d;
+      best = s.name;
+    }
+  }
+  return best;
+}
+
+/** Is an UNKNOWN /-token plausibly a skill name a user tried to type?
+ *  Short un-hyphenated tokens (tmp, api, usr, bin, var, home…) are
+ *  overwhelmingly filesystem paths and system words in ordinary sentences
+ *  (`/tmp is full again`), so they are normal chat. Every installed skill
+ *  name is hyphenated or ≥ 5 chars ("slack" is the shortest), and a near
+ *  miss of one (edit distance ≤ 2) stays plausible — typos still get the
+ *  clear Unknown-skill error instead of silence. */
+function isPlausibleSkillName(token: string): boolean {
+  return token.includes('-') || token.length >= 5 || nearestInstalledSkill(token) !== null;
+}
+
 /**
  * Parse a leading `/<name>` from a chat message and resolve it against the
  * INSTALLED skills only. Returns null when the message does not start with
- * a /-reference.
+ * a well-formed /-reference (grammar: `/<name>` followed by whitespace or
+ * end of message — so `/api/health …` is NOT a reference).
  *
  * Allowlist discipline: `name` is matched with a strict
  * /^[a-z0-9][a-z0-9-]*$/i pattern AND must equal an installed skill's name.
@@ -61,9 +123,8 @@ export function resolveSkillReference(message: string): SkillReference | null {
   const trimmed = message.trimStart();
   if (!trimmed.startsWith('/')) return null;
 
-  // Strict token: letters, digits, hyphens — the same shape manifest names
-  // are validated to (validateSkillManifest: "name must be kebab-case").
-  const m = /^\/([A-Za-z0-9][A-Za-z0-9-]*)\s*([\s\S]*)$/.exec(trimmed);
+  // Grammar: strict kebab token, immediately followed by whitespace or EOM.
+  const m = /^\/([A-Za-z0-9][A-Za-z0-9-]*)(?:\s+([\s\S]*))?$/.exec(trimmed);
   if (!m) return null;
   const candidate = m[1].toLowerCase();
 
@@ -73,25 +134,32 @@ export function resolveSkillReference(message: string): SkillReference | null {
 
   return {
     name: skill.name,
-    remainingMessage: m[2].trim(),
+    remainingMessage: (m[2] ?? '').trim(),
   };
 }
 
 /**
- * True when the message starts with a /-token that looks like a skill
- * reference but does NOT resolve to an installed skill. The chat flow uses
- * this to return a clear error to the user instead of silently treating the
- * message as plain text.
+ * The /-token that looks like a skill reference but does NOT resolve to an
+ * installed skill — reported as a clear error instead of silently treating
+ * the message as plain text. Returns null for anything that is NOT a
+ * well-formed, plausible skill reference:
+ *   - not `/<name>` + (whitespace | end of message)  → normal chat
+ *   - the token is a path continuation (`/api/health …`) → normal chat
+ *   - the token is a short un-hyphenated system word (`/tmp …`) → chat
+ *   - the token is a near miss of an installed skill (typo) → error
+ *   - the token is hyphenated or ≥ 5 chars (skill-shaped)   → error
  */
 export function isUnknownSkillReference(message: string): string | null {
   const trimmed = message.trimStart();
   if (!trimmed.startsWith('/')) return null;
-  const m = /^\/([A-Za-z0-9][A-Za-z0-9-]*)/.exec(trimmed);
+  const m = SKILL_REF_SHAPE.exec(trimmed);
   if (!m) return null;
+  const token = m[1].toLowerCase();
   // A few well-known non-skill slash commands the chat already handles or
   // the user may type — these fall through to normal chat, NOT an error.
-  if (['skill', 'skills', 'help', 'mode', 'model', 'settings'].includes(m[1].toLowerCase())) return null;
-  return m[1].toLowerCase();
+  if (NON_SKILL_WORDS.includes(token)) return null;
+  if (!isPlausibleSkillName(token)) return null;
+  return token;
 }
 
 // ── Prompt injection delimiters ─────────────────────────────────────────

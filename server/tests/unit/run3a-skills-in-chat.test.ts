@@ -170,6 +170,77 @@ describe('3a — explicit /<skill-name> in chat (ask mode)', () => {
   }, 30000);
 });
 
+// ── 1b. Step 3b-3: the skill-reference GRAMMAR ──────────────────────────
+// A skill reference is `/<name>` followed by whitespace or the end of the
+// message ONLY. Anything else is normal chat — including the three reported
+// messages that the old resolver blocked as "Unknown skill".
+
+describe('3b — skill reference grammar (paths in messages are chat)', () => {
+  beforeEach(() => {
+    clearInstalledSkills();
+    installPromptSkill('post-writer', POST_WRITER_MD);
+  });
+  afterEach(() => {
+    clearInstalledSkills();
+  });
+
+  it('the three reported messages are NOT skill references (normal chat)', () => {
+    // Path continuation: `/<name>` followed by MORE PATH is never a
+    // reference — `/api/health` and `/usr/bin/node` are paths, not skills.
+    expect(isUnknownSkillReference('/api/health returns 500')).toBeNull();
+    expect(isUnknownSkillReference('/usr/bin/node crashed')).toBeNull();
+    expect(resolveSkillReference('/api/health returns 500')).toBeNull();
+    expect(resolveSkillReference('/usr/bin/node crashed')).toBeNull();
+    // `/tmp` is followed by whitespace (reference-shaped), but "tmp" is a
+    // short un-hyphenated system word, not a plausible skill name → chat.
+    expect(isUnknownSkillReference('/tmp is full again')).toBeNull();
+    expect(resolveSkillReference('/tmp is full again')).toBeNull();
+  });
+
+  it('bare short system words alone are still not skill references', () => {
+    expect(isUnknownSkillReference('/tmp')).toBeNull();
+    expect(isUnknownSkillReference('/bin')).toBeNull();
+    expect(isUnknownSkillReference('/var')).toBeNull();
+    expect(isUnknownSkillReference('/home')).toBeNull();
+  });
+
+  it('real skill shapes still resolve, and plausible unknowns still error', () => {
+    // Installed: resolves and splits.
+    const ref = resolveSkillReference('/post-writer write it');
+    expect(ref).not.toBeNull();
+    expect(ref!.name).toBe('post-writer');
+    expect(ref!.remainingMessage).toBe('write it');
+    // Well-formed, hyphenated (skill-shaped), NOT installed → the clear
+    // error is kept — no silent fallthrough for genuine skill typos.
+    expect(isUnknownSkillReference('/definitely-not-installed write something'))
+      .toBe('definitely-not-installed');
+    // Plausible by length (>= 5 chars) unknown → still an error.
+    expect(isUnknownSkillReference('/slack-post write')).toBe('slack-post');
+    // A near miss of an installed skill (typo, edit distance 1) → error.
+    expect(isUnknownSkillReference('/post-writter write a post')).toBe('post-writter');
+  });
+
+  it('end-to-end: the three messages flow through chat with NO unknown-skill error', async () => {
+    const events: any[] = [];
+    const off = registerSink((e) => events.push(e));
+    const sessionId = `test-3b-gram-${uuid()}`;
+    for (const msg of ['/api/health returns 500', '/usr/bin/node crashed', '/tmp is full again']) {
+      await runChatViaAgentManager(
+        sessionId,
+        msg,
+        `task-3b-gram-${uuid()}`,
+        'test-user-3b',
+        undefined, undefined, undefined,
+        'ask',
+        false,
+      );
+    }
+    off();
+    const errors = events.filter((e) => e.event === 'agent:error');
+    expect(errors.length).toBe(0);
+  }, 60000);
+});
+
 // ── 2. Implicit catalogue (debug/build/investigate only) ────────────────
 
 describe('3a — implicit skill catalogue in agent modes', () => {
