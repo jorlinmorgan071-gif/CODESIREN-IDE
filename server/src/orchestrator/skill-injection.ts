@@ -232,31 +232,65 @@ function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
+/** First line of the description, shortened to ~40 chars at a word boundary
+ *  (Step 3b-4: short one-liners keep ALL skills inside the token cap). */
+function shortDescription(description: string): string {
+  const first = (description || '').split('\n')[0].trim().replace(/\s+/g, ' ');
+  if (first.length <= 40) return first;
+  const cut = first.slice(0, 40);
+  const lastSpace = cut.lastIndexOf(' ');
+  return lastSpace > 12 ? cut.slice(0, lastSpace) : cut;
+}
+
 /**
  * Build the compact installed-skills catalogue for the agent prompt.
- * Name + one-line description per skill, hard token cap (default 500).
- * Skills are listed alphabetically; entries that would exceed the cap are
- * dropped (the model can still call ai-prompt for them by name — the full
- * list is always available through the tool).
+ *
+ * Step 3b-4 — ALL installed skills must be discoverable. The old version
+ * listed name + up-to-120-char one-liners alphabetically and stopped dead at
+ * the cap, so only ~10 of the 38 vendored skills were ever listed. The
+ * catalogue now guarantees discoverability with a fallback ladder, keeping
+ * the hard token cap as the final safety:
+ *
+ *   1. Every skill: name + ~40-char description (fits the default cap for
+ *      the full vendored set).
+ *   2. If that exceeds the cap: every skill NAME ONLY — still all
+ *      discoverable, the model can ask ai-prompt for any exact name.
+ *   3. Last resort (absurdly many skills): truncate at the cap.
  */
-export function buildSkillCatalogue(tokenCap = 500): string {
+export function buildSkillCatalogue(tokenCap = 800): string {
   const skills = [...listInstalledSkills()].sort((a, b) => a.name.localeCompare(b.name));
   if (skills.length === 0) return '';
 
   const header =
     'Installed skills (load one with the ai-prompt tool: {"name": "<skill-name>"}). ' +
-    `Catalogue capped at ~${tokenCap} tokens; ask ai-prompt for any installed name even if it is not listed.`;
-  const lines: string[] = [header];
-  let used = estimateTokens(header);
+    'Every installed skill is listed below; pass the exact name to ai-prompt.';
+  const budget = tokenCap - estimateTokens(header);
 
-  for (const s of skills) {
-    const line = `- ${s.name}: ${(s.description || '').split('\n')[0].slice(0, 120)}`;
-    const cost = estimateTokens(line);
-    if (used + cost > tokenCap) break;  // hard cap — stop, don't truncate mid-line
-    lines.push(line);
-    used += cost;
+  const fullEntries = skills.map((s) => {
+    const desc = shortDescription(s.description);
+    return desc ? `- ${s.name}: ${desc}` : `- ${s.name}`;
+  });
+  const nameOnly = skills.map((s) => `- ${s.name}`);
+
+  let lines: string[];
+  if (estimateTokens(fullEntries.join('\n')) <= budget) {
+    lines = fullEntries;
+  } else if (estimateTokens(nameOnly.join('\n')) <= budget) {
+    // Descriptions were the problem — names alone fit, and names are what
+    // ai-prompt needs. Every skill stays discoverable.
+    lines = nameOnly;
+  } else {
+    // Last resort: hard cap wins. Truncate name-only entries in order.
+    lines = [];
+    let used = 0;
+    for (const l of nameOnly) {
+      const cost = estimateTokens(l);
+      if (used + cost > budget) break;
+      lines.push(l);
+      used += cost;
+    }
   }
-  return lines.join('\n');
+  return [header, ...lines].join('\n');
 }
 
 // ── TOML tool-sequence skills (explicit /skill only) ────────────────────

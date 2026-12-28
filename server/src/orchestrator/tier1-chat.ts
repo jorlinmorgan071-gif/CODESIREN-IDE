@@ -272,9 +272,11 @@ export async function runChatViaAgentManager(
   // installed skills goes into the agent prompt. The model loads one by
   // calling ai-prompt with the skill's name (allowlist-checked in the tool).
   // Ask mode stays lean — no catalogue, zero tools.
+  // Step 3b-4: the catalogue now lists ALL installed skills (~40-char
+  // one-liners, name-only fallback ladder) instead of cutting at ~10.
   let skillCatalogue = '';
   if (mode === 'debug' || mode === 'build' || mode === 'investigate') {
-    skillCatalogue = buildSkillCatalogue(500);
+    skillCatalogue = buildSkillCatalogue(800);
     if (skillCatalogue) {
       skillCatalogue = `\n\n[Available skills]\n${skillCatalogue}\n`;
     }

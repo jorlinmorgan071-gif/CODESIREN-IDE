@@ -33,6 +33,7 @@ import {
   SKILL_INSTRUCTION_DELIMITER_END,
 } from '../../src/orchestrator/skill-injection.js';
 import { toolRegistry } from '../../src/agents/_shared/tool-registry.js';
+import { loadVendoredSkills } from '../../src/skills/importer.js';
 import { checkToolPolicy } from '../../src/orchestration/tool-policy.js';
 import { validateShellCommand } from '../../src/security/sandbox.js';
 import { runChatViaAgentManager } from '../../src/orchestrator/tier1-chat.js';
@@ -261,9 +262,10 @@ describe('3a — implicit skill catalogue in agent modes', () => {
     expect(cat).toContain('ai-prompt');
   });
 
-  it('catalogue respects the hard token cap', () => {
-    // Install 40 skills with long descriptions, then cap at ~250 tokens —
-    // the header (~65 tokens) + only a few long entries fit; the rest are cut.
+  it('catalogue keeps ALL skills at a tight cap by falling back to name-only lines', () => {
+    // Step 3b-4 ladder: 40 skills with long descriptions at a cap that
+    // cannot hold the descriptions — but the NAMES alone fit. Every skill
+    // must stay discoverable (descriptions are dropped, skills are NOT).
     for (let i = 0; i < 40; i++) {
       installPromptSkill(
         `bulk-skill-${i}`,
@@ -272,21 +274,74 @@ describe('3a — implicit skill catalogue in agent modes', () => {
     }
     const cat = buildSkillCatalogue(250);
     const lines = cat.split('\n');
-    // The cap was hit: not all 40 bulk skills made it in...
     const listed = lines.filter((l) => l.startsWith('- bulk-skill-')).length;
-    expect(listed).toBeLessThan(40);
-    // ...but the catalogue is not empty and stays under the cap (+header slack).
-    expect(listed).toBeGreaterThan(0);
-    expect(lines.length).toBeLessThan(40);
-    // Every line fits the per-entry shape (name + ≤120-char one-liner).
-    for (const l of lines.filter((x) => x.startsWith('- '))) {
-      expect(l.length).toBeLessThanOrEqual(140);
+    // ALL 40 are listed (name-only), none cut.
+    expect(listed).toBe(40);
+    // No long descriptions survived at this tight cap — ladder pass 2.
+    expect(cat).not.toContain('Long description line');
+    // Stays under the cap (chars/4 heuristic).
+    expect(Math.ceil(cat.length / 4)).toBeLessThanOrEqual(250);
+  });
+
+  it('catalogue truncates only as a last resort when even names exceed the cap', () => {
+    // Absurdly tight cap: even name-only lines do not fit → hard cap wins.
+    for (let i = 0; i < 40; i++) {
+      installPromptSkill(`bulk-skill-${i}`, 'x');
     }
+    const cat = buildSkillCatalogue(100);
+    const lines = cat.split('\n');
+    const listed = lines.filter((l) => l.startsWith('- bulk-skill-')).length;
+    expect(listed).toBeGreaterThan(0);
+    expect(listed).toBeLessThan(40);
+    expect(Math.ceil(cat.length / 4)).toBeLessThanOrEqual(100);
   });
 
   it('empty catalogue when no skills installed', () => {
     clearInstalledSkills();
     expect(buildSkillCatalogue(500)).toBe('');
+  });
+});
+
+// ── 2b. Step 3b-4: the FULL vendored set is discoverable ────────────────
+
+describe('3b — catalogue lists ALL installed skills (no alphabetical cut)', () => {
+  afterEach(() => {
+    clearInstalledSkills();
+  });
+
+  it('all vendored skills appear, including post-writer and logo-design', () => {
+    clearInstalledSkills();
+    loadVendoredSkills();
+    const installed = listInstalledSkills();
+    expect(installed.length).toBeGreaterThanOrEqual(38);
+
+    const cat = buildSkillCatalogue(); // production cap (default 800)
+    // EVERY installed skill name is listed — none cut alphabetically.
+    for (const s of installed) {
+      expect(cat).toContain(s.name);
+    }
+    // The two the directive calls out explicitly.
+    expect(cat).toContain('post-writer');
+    expect(cat).toContain('logo-design');
+    // Compact one-liners: name + ~40-char description per entry.
+    for (const l of cat.split('\n').filter((x) => x.startsWith('- '))) {
+      expect(l.length).toBeLessThanOrEqual(85);
+    }
+    // And the whole catalogue fits the cap it promises.
+    expect(Math.ceil(cat.length / 4)).toBeLessThanOrEqual(800);
+  }, 30000);
+
+  it('description entries carry a shortened one-liner, not the full text', () => {
+    clearInstalledSkills();
+    installPromptSkill(
+      'long-desc-skill',
+      'This is a very long first description line that would blow the catalogue budget if it were included in full, so it must be cut.\nSecond line never shown.',
+    );
+    const cat = buildSkillCatalogue();
+    const line = cat.split('\n').find((l) => l.startsWith('- long-desc-skill'));
+    expect(line).toBeDefined();
+    expect(line!.length).toBeLessThanOrEqual(85);
+    expect(line!).not.toContain('Second line');
   });
 });
 
