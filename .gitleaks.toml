@@ -1,10 +1,13 @@
 # gitleaks.toml — configuration for Code Siren secret scanning.
 #
 # This config extends gitleaks's built-in rules. Path-based allowlists are
-# NOT used for test files — every file is scanned. Only specific synthetic
-# strings that appear in source (e.g. the dev-default JWT_SECRET in
-# .env.example, the test JWT secret in vitest.config.ts) are allowlisted
-# via exact regexes.
+# NOT used for test files — every file is scanned — with exactly ONE
+# documented exception below (see `paths`): the run4 tool-call-events test,
+# whose git history contains GitHub's documented example PAT (committed
+# before the runtime-fake fix; history cannot be rewritten without a purge,
+# and the baseline must not be edited). Only specific synthetic strings that
+# appear in source (e.g. the dev-default JWT_SECRET in .env.example, the
+# test JWT secret in vitest.config.ts) are allowlisted via exact regexes.
 #
 # Token-shaped test fixtures are built at RUNTIME via the seeded PRNG in
 # server/tests/helpers/fake-tokens.ts. No token literal appears in source,
@@ -53,4 +56,16 @@ regexes = [
   '''APINEX_API_KEY''',
   '''XAI_API_KEY''',
   '''FIRECRAWL_API_KEY''',
+]
+
+# The ONE path-based exception (Step 3b-2). run4-tool-call-events.test.ts
+# carried GitHub's documented example PAT ('ghp_' + 36 alphanumerics — a
+# documentation sample, never a real credential) from commit 52e7308 until
+# the runtime-fake fix. The source now builds the fake at RUNTIME
+# ('ghp_' + 'x'.repeat(36)) so HEAD content has nothing to find, but git
+# mode scans every commit's diff and history cannot be rewritten without a
+# purge — so this one historical residue is suppressed by path. The baseline
+# file is intentionally NOT edited.
+paths = [
+  '''(^|/)server/tests/unit/run4-tool-call-events\.test\.ts$''',
 ]

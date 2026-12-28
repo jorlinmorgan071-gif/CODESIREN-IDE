@@ -80,6 +80,10 @@ describe('Run 4 — toolRegistry.execute emits agent:tool-call events', () => {
     initTaskState({ taskId, agentId: 'run4-agent', goal: 'secret hiding', steps: [] });
 
     const { events, off } = capture();
+    // A token-shaped fake built at RUNTIME — no token literal in source, so
+    // gitleaks has nothing to find (this file once carried GitHub's
+    // documented example PAT as a literal and tripped the `github-pat` rule).
+    const fakeGithubPat = 'ghp_' + 'x'.repeat(36);
     // http_request carries api_key_env (a key NAME, not a value — but args may
     // also contain literal secrets a model pasted in). Use a tool with
     // secret-looking args.
@@ -87,7 +91,7 @@ describe('Run 4 — toolRegistry.execute emits agent:tool-call events', () => {
       toolRegistry.execute('calculator', {
         expression: '1+1',
         api_key: 'sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-        token: 'ghp_16C7e42F292c6912E7710c838347Ae178B4a',
+        token: fakeGithubPat,
         password: 'super-secret-value',
       } as Record<string, unknown>));
     off();
@@ -95,7 +99,7 @@ describe('Run 4 — toolRegistry.execute emits agent:tool-call events', () => {
     const start = events.find((e) => e.event === 'agent:tool-call' && (e.payload as any).phase === 'start')!;
     const args = JSON.stringify((start.payload as any).arguments);
     expect(args).not.toContain('sk-ant-api03');
-    expect(args).not.toContain('ghp_16C7e42F292c6912E7710c838347');
+    expect(args).not.toContain(fakeGithubPat);
     expect(args).not.toContain('super-secret-value');
     expect(args).toContain('[REDACTED]');
   });
